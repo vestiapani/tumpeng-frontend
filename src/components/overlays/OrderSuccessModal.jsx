@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, MessageCircle, Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { formatRupiah } from "../../utils/formatRupiah";
 import { buildWaOrderUrl } from "../../utils/whatsappHelper";
+import { WhatsAppIcon } from "../ui/Icons";
 
 export default function OrderSuccessModal() {
   const { successOrder, setSuccessOrder, setIsCartOpen, showToast } = useApp();
@@ -111,8 +112,8 @@ export default function OrderSuccessModal() {
                 rel="noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-[#158059] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#106948]"
               >
-                <MessageCircle className="h-4 w-4" />
-                <span>Kirim Notifikasi Pesanan ke WA Ibu Sri Rahayu</span>
+                <WhatsAppIcon className="h-4 w-4" />
+                <span>Konsultasi Pesanan via WA Admin</span>
               </a>
 
               <button

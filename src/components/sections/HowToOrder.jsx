@@ -8,8 +8,8 @@ const STEPS = [
   },
   {
     number: "02",
-    title: "Verifikasi Akun & Kirim Notif WA",
-    desc: "Verifikasi nomor WhatsApp Anda, pilih skema DP 50% atau Lunas, dan pesanan otomatis terhubung ke WA Ibu Sri Rahayu.",
+    title: "Masuk Akun Email & Checkout",
+    desc: "Masuk dengan email Anda, isi detail pengiriman, dan pilih skema pembayaran DP 50% atau Lunas 100%.",
   },
   {
     number: "03",

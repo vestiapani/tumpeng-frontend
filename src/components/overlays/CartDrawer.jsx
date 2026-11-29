@@ -18,6 +18,7 @@ import { cateringService } from "../../services/cateringService";
 import { formatRupiah } from "../../utils/formatRupiah";
 import { buildWaOrderUrl } from "../../utils/whatsappHelper";
 import CustomSelect from "../ui/CustomSelect";
+import { WhatsAppIcon } from "../ui/Icons";
 
 const DELIVERY_OPTIONS = [
   {
@@ -29,7 +30,8 @@ const DELIVERY_OPTIONS = [
   {
     value: "Ambil Sendiri di Dapur Ibu Sri Rahayu",
     label: "Ambil Sendiri di Dapur Ibu Sri Rahayu",
-    description: "Jl. Melati Raya No. 18, bebas ongkos kirim",
+    description:
+      "Jl. Alboin Hutabarat No. 27C, Wek VI, Kec. Padangsidimpuan Selatan, Kota Padangsidimpuan, Sumatera Utara. Bebas ongkos kirim",
     meta: <Store className="h-3.5 w-3.5 text-[#8D7B5A]" />,
   },
 ];
@@ -177,7 +179,7 @@ export default function CartDrawer() {
                   Keranjang, Checkout & Status
                 </h2>
                 <p className="text-[11px] text-white/75">
-                  Pesanan otomatis terhubung ke WhatsApp Ibu Sri Rahayu
+                  Lengkapi detail acara & pantau status pesanan Anda
                 </p>
               </div>
               <button
@@ -263,7 +265,7 @@ export default function CartDrawer() {
                     {user?.verified ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-[#158059] ring-1 ring-emerald-200">
                         <CheckCircle2 className="h-3 w-3" />
-                        WA Terverifikasi
+                        Akun Terverifikasi
                       </span>
                     ) : (
                       <button
@@ -271,7 +273,7 @@ export default function CartDrawer() {
                         onClick={() => setIsAuthOpen(true)}
                         className="rounded-full bg-[#ECE8DF] px-2.5 py-1 text-[10px] font-bold text-[#24332A] hover:bg-[#E1DACD]"
                       >
-                        Verifikasi WA
+                        Masuk / Daftar
                       </button>
                     )}
                   </div>
@@ -427,9 +429,9 @@ export default function CartDrawer() {
                     {submitting ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <MessageCircle className="h-4 w-4" />
+                      <CheckCircle2 className="h-4 w-4" />
                     )}
-                    <span>Buat Pesanan & Hubungkan ke WA Ibu Sri Rahayu</span>
+                    <span>Buat Pesanan Sekarang</span>
                   </button>
                 </motion.form>
               )}
@@ -504,10 +506,8 @@ export default function CartDrawer() {
                               rel="noreferrer"
                               className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-[#158059] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#106948]"
                             >
-                              <MessageCircle className="h-3.5 w-3.5" />
-                              <span>
-                                Kirim Ulang Notif ke WA Ibu Sri Rahayu
-                              </span>
+                              <WhatsAppIcon className="h-3.5 w-3.5" />
+                              <span>Konsultasi Pesanan via WA Admin</span>
                             </a>
 
                             <button

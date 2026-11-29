@@ -2,7 +2,7 @@ import { MapPin, Clock, CalendarCheck, Truck } from "lucide-react";
 import { WhatsAppIcon, InstagramIcon, TikTokIcon } from "../ui/Icons";
 
 export default function Footer() {
-  const adminWa = import.meta.env.VITE_ADMIN_WA || "6281234567890";
+  const adminWa = import.meta.env.VITE_ADMIN_WA || "0856-6884-4356";
 
   return (
     <footer className="bg-[#24332A] pb-24 text-white lg:pb-0">
@@ -39,8 +39,8 @@ export default function Footer() {
             <p className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#B49B74]" />
               <span>
-                Jl. Melati Raya No. 24, Srengseng, Jakarta Barat (Tersedia di
-                Google Maps)
+                Jl. Alboin Hutabarat No. 27C, Wek VI, Kec. Padangsidimpuan
+                Selatan, Kota Padangsidimpuan, Sumatera Utara.
               </span>
             </p>
             <p className="flex items-center gap-2.5">
@@ -75,12 +75,12 @@ export default function Footer() {
               className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#A58E6C] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#B59E7C]"
             >
               <WhatsAppIcon className="h-4 w-4 shrink-0" />
-              <span>0812-3456-7890 (Ibu Sri Rahayu)</span>
+              <span>0856-6884-4356 (Ibu Sri Rahayu)</span>
             </a>
 
             <div className="mt-4 flex items-center gap-2.5">
               <a
-                href="https://instagram.com"
+                href="https://www.instagram.com/tumpengpasid"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Instagram"
@@ -89,7 +89,7 @@ export default function Footer() {
                 <InstagramIcon className="h-4 w-4" />
               </a>
               <a
-                href="https://tiktok.com"
+                href="https://www.tiktok.com/@tumpengpasid1"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="TikTok"

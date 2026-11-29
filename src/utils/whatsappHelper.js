@@ -2,14 +2,10 @@ import { formatRupiah } from "./formatRupiah";
 
 const ADMIN_WA = import.meta.env.VITE_ADMIN_WA || "6281234567890";
 
-export function generateVerifyCode() {
-  const randomDigits = Math.floor(1000 + Math.random() * 9000);
-  return `VERIF-SR${randomDigits}`;
-}
-
-export function buildWaVerifyUrl({ fullName, whatsapp, verifyCode }) {
-  const text = `Halo Dapur Tumpeng Ibu Sri Rahayu, Saya ingin memverifikasi akun pelanggan saya: *Nama:* ${fullName} *No. WhatsApp:* ${whatsapp} *Kode Verifikasi:* ${verifyCode}`;
-  return `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(text)}`;
+export function buildWaConsultUrl(
+  message = "Halo Dapur Ibu Sri Rahayu, saya ingin konsultasi pesanan tumpeng & catering.",
+) {
+  return `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(message)}`;
 }
 
 export function buildWaOrderUrl(order) {
@@ -26,7 +22,7 @@ export function buildWaOrderUrl(order) {
       : `Lunas 100% (${formatRupiah(order.total_price)})`;
 
   const text = [
-    `Halo Dapur Tumpeng Ibu Sri Rahayu, saya baru saja membuat pesanan melalui website:`,
+    `Halo Dapur Tumpeng Ibu Sri Rahayu, saya ingin konsultasi / konfirmasi pesanan saya:`,
     ``,
     `*Order ID:* ${order.order_id}`,
     `*Nama Pemesan:* ${order.customer_name}`,
@@ -40,8 +36,6 @@ export function buildWaOrderUrl(order) {
     `*Alamat:* ${order.address}`,
     `*Total Pesanan:* ${formatRupiah(order.total_price)}`,
     `*Skema Pembayaran:* ${paymentLabel}`,
-    ``,
-    `Mohon konfirmasi ketersediaan jadwal dapur. Terima kasih!`,
   ].join("\n");
 
   return `https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(text)}`;

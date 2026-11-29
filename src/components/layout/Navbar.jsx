@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, X, ShoppingBag, LogOut, ChevronRight } from "lucide-react";
+import { Menu, X, ShoppingBag, LogOut, ChevronRight, Mail} from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import { WhatsAppIcon } from "../ui/Icons";
 
 const NAV_LINKS = [
   { label: "Beranda", href: "#beranda" },
@@ -91,7 +90,7 @@ export default function Navbar() {
                 onClick={() => setIsAuthOpen(true)}
                 className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#24332A] px-3 text-xs font-semibold whitespace-nowrap text-white transition hover:bg-[#1A251E] sm:px-4"
               >
-                <WhatsAppIcon className="h-3.5 w-3.5 shrink-0" />
+                <Mail className="h-3.5 w-3.5 shrink-0" />
                 <span className="sm:hidden">Masuk</span>
                 <span className="hidden sm:inline">Masuk / Daftar</span>
               </button>

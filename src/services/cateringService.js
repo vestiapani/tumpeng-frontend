@@ -30,12 +30,35 @@ export const cateringService = {
     return data;
   },
 
-  async verifyCustomer(payload) {
+  async loginCustomer(payload) {
     if (USE_MOCK) {
-      await delay(300);
-      return { verified: true, ...payload };
+      await delay(350);
+      // shortcut: mock login accepts any email + password >= 6 chars; swap to real auth when BE is ready
+      const fallbackName = payload.email.split("@")[0];
+      return {
+        verified: true,
+        full_name: fallbackName,
+        email: payload.email,
+        whatsapp: "",
+        event_moment: "Syukuran",
+      };
     }
-    const { data } = await api.post("/customers/verify", payload);
+    const { data } = await api.post("/auth/login", payload);
+    return data;
+  },
+
+  async registerCustomer(payload) {
+    if (USE_MOCK) {
+      await delay(400);
+      return {
+        verified: true,
+        full_name: payload.full_name,
+        email: payload.email,
+        whatsapp: payload.whatsapp || "",
+        event_moment: payload.event_moment || "Syukuran",
+      };
+    }
+    const { data } = await api.post("/auth/register", payload);
     return data;
   },
 
@@ -44,7 +67,7 @@ export const cateringService = {
       await delay(500);
       return {
         order_id: `TMP-${Math.floor(1000 + Math.random() * 9000)}`,
-        status: "Menunggu Konfirmasi WA",
+        status: "Menunggu Konfirmasi",
         created_at: new Date().toISOString(),
         ...payload,
       };
@@ -74,10 +97,7 @@ export const cateringService = {
   async submitReview(payload) {
     if (USE_MOCK) {
       await delay(400);
-      return {
-        id: Date.now(),
-        ...payload,
-      };
+      return { id: Date.now(), ...payload };
     }
     const { data } = await api.post("/reviews", payload);
     return data;
