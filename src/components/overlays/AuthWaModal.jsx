@@ -1,6 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, Mail, Lock, User, ArrowRight, Loader2 } from "lucide-react";
+import {
+  X,
+  Mail,
+  Lock,
+  User,
+  KeyRound,
+  ArrowRight,
+  Loader2,
+} from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cateringService } from "../../services/cateringService";
 
@@ -13,9 +21,23 @@ export default function AuthWaModal() {
   const [password, setPassword] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [eventMoment, setEventMoment] = useState("");
+
+  // Simulasi OTP dummy untuk tab Daftar
+  const [otpInput, setOtpInput] = useState("");
+  const [generatedOtp, setGeneratedOtp] = useState("");
+  const [otpCooldown, setOtpCooldown] = useState(0);
+
   const [errorMsg, setErrorMsg] = useState("");
   const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldown((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
 
   const triggerError = (msg) => {
     setErrorMsg(msg);
@@ -26,6 +48,24 @@ export default function AuthWaModal() {
     setIsAuthOpen(false);
     setErrorMsg("");
     setPassword("");
+    setOtpInput("");
+    setGeneratedOtp("");
+    setOtpCooldown(0);
+  };
+
+  const handleRequestOtp = () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return triggerError(
+        "Isi alamat email yang valid dulu sebelum meminta OTP.",
+      );
+    }
+    // shortcut: OTP dibuat di client untuk simulasi live demo sebelum SMTP BE aktif
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    setGeneratedOtp(code);
+    setOtpCooldown(30);
+    setErrorMsg("");
+    showToast(`Kode OTP simulasi dikirim ke ${cleanEmail}: ${code}`, "info");
   };
 
   const handleSubmit = async (e) => {
@@ -41,6 +81,16 @@ export default function AuthWaModal() {
     if (password.length < 6) {
       return triggerError("Kata sandi minimal 6 karakter.");
     }
+    if (mode === "register") {
+      if (!generatedOtp) {
+        return triggerError('Klik tombol "Minta OTP" terlebih dahulu.');
+      }
+      if (otpInput.trim() !== generatedOtp) {
+        return triggerError(
+          "Kode OTP tidak sesuai. Periksa kode simulasi Anda.",
+        );
+      }
+    }
 
     setErrorMsg("");
     try {
@@ -54,6 +104,7 @@ export default function AuthWaModal() {
               password,
               whatsapp: whatsapp.trim(),
               event_moment: eventMoment.trim(),
+              otp: otpInput.trim(),
             });
 
       setUser({
@@ -72,6 +123,7 @@ export default function AuthWaModal() {
       resetAndClose();
     } catch (err) {
       triggerError(err.message);
+      showToast(err.message, "error");
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +151,7 @@ export default function AuthWaModal() {
             }
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
             transition={{ duration: 0.24 }}
-            className="relative z-10 w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl sm:p-7"
+            className="relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-7"
           >
             <button
               type="button"
@@ -153,7 +205,24 @@ export default function AuthWaModal() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+            {mode === "login" && (
+              <div className="mt-4 rounded-xl border border-[#E5E0D5] bg-[#F9F7F2] px-3.5 py-2.5 text-xs text-[#5A625C]">
+                Belum punya akun?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("register");
+                    setErrorMsg("");
+                  }}
+                  className="font-semibold text-[#24332A] underline underline-offset-2"
+                >
+                  Daftar terlebih dahulu
+                </button>{" "}
+                sebelum masuk.
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
               {mode === "register" && (
                 <div>
                   <label className="block text-xs font-semibold text-[#1F2421]">
@@ -205,32 +274,77 @@ export default function AuthWaModal() {
               </div>
 
               {mode === "register" && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <>
+                  {/* Request & Input OTP Dummy */}
                   <div>
                     <label className="block text-xs font-semibold text-[#1F2421]">
-                      No. HP / WA (Opsional)
+                      Kode Verifikasi OTP Email *
                     </label>
-                    <input
-                      type="tel"
-                      value={whatsapp}
-                      onChange={(e) => setWhatsapp(e.target.value)}
-                      placeholder="081234567890"
-                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] px-3 py-2 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-xs"
-                    />
+                    <div className="mt-1.5 flex gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8D948F]" />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={otpInput}
+                          onChange={(e) =>
+                            setOtpInput(
+                              e.target.value.replace(/\D/g, "").slice(0, 6),
+                            )
+                          }
+                          placeholder="6 digit OTP"
+                          className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-2 pl-9 font-mono text-base tracking-[0.12em] text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={otpCooldown > 0}
+                        onClick={handleRequestOtp}
+                        className="min-h-[44px] shrink-0 rounded-xl border border-[#24332A] bg-[#F9F7F2] px-3 text-xs font-semibold text-[#24332A] transition hover:bg-[#24332A] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {otpCooldown > 0
+                          ? `Kirim (${otpCooldown}d)`
+                          : "Minta OTP"}
+                      </button>
+                    </div>
+                    {generatedOtp && (
+                      <p className="mt-1.5 text-[11px] text-[#666E68]">
+                        Simulasi OTP Anda:{" "}
+                        <strong className="font-mono text-[#158059]">
+                          {generatedOtp}
+                        </strong>
+                      </p>
+                    )}
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#1F2421]">
-                      Momen Acara (Opsional)
-                    </label>
-                    <input
-                      type="text"
-                      value={eventMoment}
-                      onChange={(e) => setEventMoment(e.target.value)}
-                      placeholder="Wisuda, Syukuran"
-                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] px-3 py-2 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-xs"
-                    />
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1F2421]">
+                        No. HP / WA (Opsional)
+                      </label>
+                      <input
+                        type="tel"
+                        value={whatsapp}
+                        onChange={(e) => setWhatsapp(e.target.value)}
+                        placeholder="081234567890"
+                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] px-3 py-2 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1F2421]">
+                        Momen Acara (Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        value={eventMoment}
+                        onChange={(e) => setEventMoment(e.target.value)}
+                        placeholder="Wisuda, Syukuran"
+                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] px-3 py-2 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-xs"
+                      />
+                    </div>
                   </div>
-                </div>
+                </>
               )}
 
               {errorMsg && (

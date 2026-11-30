@@ -34,14 +34,15 @@ export const cateringService = {
     if (USE_MOCK) {
       await delay(350);
       // shortcut: mock login accepts any email + password >= 6 chars; swap to real auth when BE is ready
-      const fallbackName = payload.email.split("@")[0];
-      return {
-        verified: true,
-        full_name: fallbackName,
-        email: payload.email,
-        whatsapp: "",
-        event_moment: "Syukuran",
-      };
+      // const fallbackName = payload.email.split("@")[0];
+      // return {
+      //   verified: true,
+      //   full_name: fallbackName,
+      //   email: payload.email,
+      //   whatsapp: "",
+      //   event_moment: "Syukuran",
+      // };
+      throw new Error("Akun belum terdaftar. Silakan daftar terlebih dahulu.");
     }
     const { data } = await api.post("/auth/login", payload);
     return data;

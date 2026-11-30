@@ -5,7 +5,6 @@ import {
   ShoppingBasket,
   Minus,
   Plus,
-  MessageCircle,
   Calendar,
   Star,
   Loader2,
@@ -15,7 +14,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cateringService } from "../../services/cateringService";
-import { formatRupiah } from "../../utils/formatRupiah";
+import { formatRupiah, getMinOrderDateStr } from "../../utils/formatRupiah";
 import { buildWaOrderUrl } from "../../utils/whatsappHelper";
 import CustomSelect from "../ui/CustomSelect";
 import { WhatsAppIcon } from "../ui/Icons";
@@ -30,8 +29,7 @@ const DELIVERY_OPTIONS = [
   {
     value: "Ambil Sendiri di Dapur Ibu Sri Rahayu",
     label: "Ambil Sendiri di Dapur Ibu Sri Rahayu",
-    description:
-      "Jl. Alboin Hutabarat No. 27C, Wek VI, Kec. Padangsidimpuan Selatan, Kota Padangsidimpuan, Sumatera Utara. Bebas ongkos kirim",
+    description: "Jl. Melati Raya No. 24, bebas ongkos kirim",
     meta: <Store className="h-3.5 w-3.5 text-[#8D7B5A]" />,
   },
 ];
@@ -69,7 +67,9 @@ export default function CartDrawer() {
   const [submitting, setSubmitting] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  // Kunci scroll halaman utama saat drawer terbuka (UX Mobile)
+  const minOrderDate = getMinOrderDateStr(2);
+
+  // Kunci scroll halaman utama saat drawer terbuka
   useEffect(() => {
     if (!isCartOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -106,6 +106,12 @@ export default function CartDrawer() {
       setFormError(
         "Lengkapi seluruh kolom bertanda bintang (*) terlebih dahulu.",
       );
+      setShakeCount((c) => c + 1);
+      return;
+    }
+
+    if (selectedDate < minOrderDate) {
+      setFormError("Tanggal acara minimal H-2 dari hari ini.");
       setShakeCount((c) => c + 1);
       return;
     }
@@ -312,6 +318,7 @@ export default function CartDrawer() {
                       </label>
                       <input
                         type="date"
+                        min={minOrderDate}
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
                         className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] bg-white px-3 py-2 text-sm outline-none focus:border-[#24332A] sm:text-xs"

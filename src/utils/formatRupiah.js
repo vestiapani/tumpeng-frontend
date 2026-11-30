@@ -22,3 +22,9 @@ export function formatTanggalIndo(dateStr) {
     year: "numeric",
   }).format(date);
 }
+
+export function getMinOrderDateStr(daysAhead = 2) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

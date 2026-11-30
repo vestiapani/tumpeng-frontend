@@ -1,6 +1,14 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, X, ShoppingBag, LogOut, ChevronRight, Mail} from "lucide-react";
+import {
+  Menu,
+  X,
+  ShoppingBag,
+  LogOut,
+  ChevronRight,
+  ChevronDown,
+  Mail,
+} from "lucide-react";
 import { useApp } from "../../context/AppContext";
 
 const NAV_LINKS = [
@@ -12,10 +20,41 @@ const NAV_LINKS = [
   { label: "Ulasan Pelanggan", href: "#ulasan" },
 ];
 
+function getInitials(name = "") {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || "")
+      .join("") || "U"
+  );
+}
+
 export default function Navbar() {
   const { user, logoutUser, cartCount, setIsCartOpen, setIsAuthOpen } =
     useApp();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef(null);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onOutside = (e) => {
+      if (accountRef.current && !accountRef.current.contains(e.target)) {
+        setAccountOpen(false);
+      }
+    };
+    const onEsc = (e) => e.key === "Escape" && setAccountOpen(false);
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onEsc);
+    };
+  }, [accountOpen]);
+
+  const firstName = user?.fullName?.trim().split(/\s+/)[0] || "Akun";
 
   return (
     <>
@@ -48,41 +87,80 @@ export default function Navbar() {
             </a>
           </div>
 
-          {/* Tengah: Sapaan + Dot Gold */}
-          <div className="hidden items-center gap-2 text-xs lg:flex">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#A6895B]" />
-            {user ? (
+          {/* Tengah: Sapaan hanya saat sudah login */}
+          {user && (
+            <div className="hidden items-center gap-2 text-xs lg:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#A6895B]" />
               <span className="font-serif font-semibold text-[#1F2421]">
                 Halo, Selamat Datang {user.fullName}!{" "}
                 <span className="font-sans font-normal text-[#666E68]">
                   — Selamat {user.eventMoment || "Syukuran"}!
                 </span>
               </span>
-            ) : (
-              <span className="font-serif font-semibold text-[#1F2421]">
-                Halo, Selamat Datang Tamu!
-              </span>
-            )}
-          </div>
+            </div>
+          )}
 
-          {/* Kanan: Auth WA + Keranjang */}
+          {/* Kanan: Profil / Auth + Keranjang */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {user ? (
-              <div className="flex items-center gap-1">
-                <div className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 text-xs font-semibold text-[#158059] ring-1 ring-emerald-200 sm:px-3">
-                  <span className="h-2 w-2 rounded-full bg-[#158059]" />
-                  <span className="max-w-[72px] truncate sm:max-w-[100px]">
-                    {user.fullName}
-                  </span>
-                </div>
+              <div ref={accountRef} className="relative">
                 <button
                   type="button"
-                  onClick={logoutUser}
-                  title="Keluar akun"
-                  className="rounded-full p-1.5 text-[#666E68] transition hover:bg-[#ECE8DF] hover:text-[#1F2421]"
+                  aria-expanded={accountOpen}
+                  aria-haspopup="menu"
+                  aria-label="Menu akun"
+                  onClick={() => setAccountOpen((o) => !o)}
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-[#E5E0D5] bg-white p-1 text-xs font-semibold text-[#1F2421] transition hover:border-[#24332A] sm:h-10 sm:pr-3 sm:pl-1.5"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#24332A] text-[11px] font-bold tracking-wide text-white">
+                    {getInitials(user.fullName)}
+                  </span>
+                  <span className="hidden max-w-[100px] truncate sm:inline">
+                    {firstName}
+                  </span>
+                  <ChevronDown
+                    className={`hidden h-3.5 w-3.5 text-[#666E68] transition-transform sm:inline ${
+                      accountOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
+
+                <AnimatePresence>
+                  {accountOpen && (
+                    <motion.div
+                      role="menu"
+                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-56 rounded-2xl border border-[#E5E0D5] bg-white p-2 shadow-xl"
+                    >
+                      <div className="border-b border-[#F0ECE3] px-3 py-2.5">
+                        <p className="truncate text-xs font-bold text-[#1F2421]">
+                          {user.fullName}
+                        </p>
+                        {user.email && (
+                          <p className="mt-0.5 truncate text-[11px] text-[#666E68]">
+                            {user.email}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          logoutUser();
+                        }}
+                        className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        <span>Keluar dari Akun</span>
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             ) : (
               <button
@@ -168,7 +246,7 @@ export default function Navbar() {
                 <p className="font-semibold text-[#1F2421]">
                   Jam Operasional Dapur
                 </p>
-                <p className="mt-1">Setiap hari, 05.00 – 20.00 WIB</p>
+                <p className="mt-1">Setiap hari, 06.00 – 20.00 WIB</p>
                 <p className="mt-0.5">Pemesanan minimal H-2 acara.</p>
               </div>
             </motion.aside>

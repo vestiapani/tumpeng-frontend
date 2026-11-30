@@ -6,6 +6,7 @@ import {
   useCallback,
 } from "react";
 import { cateringService } from "../services/cateringService";
+import { getMinOrderDateStr } from "../utils/formatRupiah";
 
 const AppContext = createContext(null);
 
@@ -35,7 +36,7 @@ export function AppProvider({ children }) {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
-  const [selectedDate, setSelectedDate] = useState(getTodayStr);
+  const [selectedDate, setSelectedDate] = useState(() => getMinOrderDateStr(2));
 
   const [menus, setMenus] = useState([]);
   const [menusLoading, setMenusLoading] = useState(true);

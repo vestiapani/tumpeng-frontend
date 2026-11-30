@@ -1,4 +1,4 @@
-import { MapPin, Clock, CalendarCheck, Truck } from "lucide-react";
+import { MapPin, Clock, CalendarCheck, Truck, Mail } from "lucide-react";
 import { WhatsAppIcon, InstagramIcon, TikTokIcon } from "../ui/Icons";
 
 export default function Footer() {
@@ -98,23 +98,22 @@ export default function Footer() {
                 <TikTokIcon className="h-4 w-4" />
               </a>
               <a
-                href={`https://wa.me/${adminWa}`}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="WhatsApp"
+                href="mailto:tumpengpasid@gmail.com"
+                aria-label="Email"
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/85 transition hover:bg-white/20"
               >
-                <WhatsAppIcon className="h-4 w-4" />
+                <Mail className="h-4 w-4" />
               </a>
             </div>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 text-xs text-white/55 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 text-center text-[11px] leading-relaxed text-white/60 sm:mt-12 sm:flex-row sm:text-left sm:text-xs">
+          <p className="shrink-0">100% Halal • Dimasak Segar Sesuai Pesanan</p>
           <p>
             © 2026 Dapur Tumpeng Ibu Sri Rahayu. Seluruh Hak Cipta Dilindungi.
           </p>
-          <p>100% Halal • Dimasak Segar Sesuai Pesanan</p>
+          
         </div>
       </div>
     </footer>

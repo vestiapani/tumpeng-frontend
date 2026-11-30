@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cateringService } from "../../services/cateringService";
-import { formatTanggalIndo } from "../../utils/formatRupiah";
+import {
+  formatTanggalIndo,
+  getMinOrderDateStr,
+} from "../../utils/formatRupiah";
 
 const DAY_HEADERS = ["MIN", "SEN", "SEL", "RAB", "KAM", "JUM", "SAB"];
 const MONTH_NAMES = [
@@ -41,9 +44,11 @@ const STATUS_META = {
 export default function AvailabilityCal() {
   const { selectedDate, setSelectedDate, showToast } = useApp();
 
-  const now = new Date();
-  const [viewYear, setViewYear] = useState(now.getFullYear());
-  const [viewMonth, setViewMonth] = useState(now.getMonth() + 1);
+  const minDateStr = getMinOrderDateStr(2);
+  const [minYear, minMonth] = minDateStr.split("-").map(Number);
+
+  const [viewYear, setViewYear] = useState(minYear);
+  const [viewMonth, setViewMonth] = useState(minMonth);
   const [slots, setSlots] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -94,6 +99,10 @@ export default function AvailabilityCal() {
   };
 
   const handleSelectDate = (slot) => {
+    if (slot.date < minDateStr) {
+      showToast("Pemesanan minimal H-2 dari hari ini.", "error");
+      return;
+    }
     if (slot.status === "full") {
       showToast("Kuota dapur pada tanggal tersebut sudah penuh.", "error");
       return;
@@ -208,36 +217,47 @@ export default function AvailabilityCal() {
                   />
                 ))
               : slots.map((slot) => {
+                  const isTooSoon = slot.date < minDateStr;
+                  const isDisabled = isTooSoon || slot.status === "full";
                   const meta =
                     STATUS_META[slot.status] || STATUS_META.available;
-                  const isSelected = slot.date === selectedDate;
+                  const isSelected = !isDisabled && slot.date === selectedDate;
+
                   return (
                     <button
                       key={slot.date}
                       type="button"
-                      disabled={slot.status === "full"}
+                      disabled={isDisabled}
                       onClick={() => handleSelectDate(slot)}
-                      title={`${formatTanggalIndo(slot.date)} — ${meta.label}`}
+                      title={
+                        isTooSoon
+                          ? "Minimal pemesanan H-2 dari hari ini"
+                          : `${formatTanggalIndo(slot.date)} — ${meta.label}`
+                      }
                       className={`flex min-h-[46px] flex-col items-center justify-center rounded-xl border py-2 text-center transition sm:min-h-[56px] sm:py-2.5 ${
-                        isSelected
-                          ? "border-[#24332A] bg-[#24332A] text-white shadow-sm"
-                          : meta.tile
+                        isTooSoon
+                          ? "cursor-not-allowed border-[#ECE7DD] bg-[#F4F1EA] text-[#B0A99D]"
+                          : isSelected
+                            ? "border-[#24332A] bg-[#24332A] text-white shadow-sm"
+                            : meta.tile
                       }`}
                     >
                       <span className="flex items-center gap-1 text-xs font-bold sm:text-sm">
                         {slot.day}
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            isSelected ? "bg-emerald-300" : meta.dot
-                          }`}
-                        />
+                        {!isTooSoon && (
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isSelected ? "bg-emerald-300" : meta.dot
+                            }`}
+                          />
+                        )}
                       </span>
                       <span
                         className={`mt-0.5 hidden text-[10px] font-medium sm:block ${
                           isSelected ? "text-white/80" : "opacity-75"
                         }`}
                       >
-                        {meta.label}
+                        {isTooSoon ? "Min. H-2" : meta.label}
                       </span>
                     </button>
                   );
