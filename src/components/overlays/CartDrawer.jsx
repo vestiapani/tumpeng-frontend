@@ -527,7 +527,7 @@ export default function CartDrawer() {
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               )}
                               <span>
-                                Simulasikan Pesanan Diterima / Selesai
+                                Pesanan Diterima / Selesai
                               </span>
                             </button>
                           </div>
