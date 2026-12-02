@@ -15,7 +15,7 @@ export const MOCK_MENUS = [
     portionsLabel: "5 Porsi",
     price: 175000,
     image_url:
-      "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1747055884659-fe1726ed8e47?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
     items: [
       "Nasi Kuning Gurih",
       "Ayam Bakar Madu",
@@ -33,7 +33,7 @@ export const MOCK_MENUS = [
     portionsLabel: "10 Porsi",
     price: 325000,
     image_url:
-      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1707999251954-2a4abc6e1f35?q=80&w=1580&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
     items: [
       "Nasi Kuning Spesial",
       "Ayam Bakar Madu",
@@ -51,7 +51,7 @@ export const MOCK_MENUS = [
     portionsLabel: "20 Porsi",
     price: 620000,
     image_url:
-      "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1658218615125-00be0c916735?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
     items: [
       "Nasi Kuning / Uduk",
       "Empal Gepuk & Ayam Bakar",
@@ -69,7 +69,7 @@ export const MOCK_MENUS = [
     portionsLabel: "Min. 15 Box (Rp15.000/box)",
     price: 225000,
     image_url:
-      "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80",
+      "https://images.unsplash.com/photo-1739249276548-d0f37f4c6b4a?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
     items: [
       "15 Box Nasi Putih",
       "Ayam Goreng Lengkuas",
@@ -86,7 +86,7 @@ export const MOCK_MENUS = [
     portionsLabel: "Min. 10 Box (Rp25.000/box)",
     price: 250000,
     image_url:
-      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80",
+      "https://plus.unsplash.com/premium_photo-1700061779397-13d402d6581a?q=80&w=1129&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
     items: [
       "10 Box Nasi Putih / Kuning",
       "Ayam Bakar Madu",
@@ -104,7 +104,7 @@ export const MOCK_MENUS = [
     portionsLabel: "12 Porsi",
     price: 360000,
     image_url:
-      "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80",
+      "https://plus.unsplash.com/premium_photo-1669687070821-328b9ef599f5?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3DE",
     items: [
       "Nasi Liwet Teri Medan",
       "Ayam Bakar Utuh Potong",

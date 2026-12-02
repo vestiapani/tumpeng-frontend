@@ -90,7 +90,7 @@ export default function Hero() {
           <div className="relative overflow-hidden rounded-[26px] bg-white p-1.5 shadow-xl ring-1 ring-black/5">
             <div className="relative overflow-hidden rounded-[20px]">
               <img
-                src="https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1000&q=85"
+                src="https://images.unsplash.com/photo-1707999251954-2a4abc6e1f35?q=80&w=1580&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
                 alt="Tumpeng Kuning Komplit 10 Porsi"
                 className="h-[300px] w-full object-cover sm:h-[400px]"
               />
