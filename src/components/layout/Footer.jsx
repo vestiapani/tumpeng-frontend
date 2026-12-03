@@ -91,7 +91,7 @@ export default function Footer() {
                 <InstagramIcon className="h-4 w-4" />
               </a>
               <a
-                href="https://www.tiktok.com/@tumpengpasid1"
+                href="https://www.tiktok.com/@tumpengpasid?_r=1&_t=ZS-9Bv2su5xWlu"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="TikTok"
