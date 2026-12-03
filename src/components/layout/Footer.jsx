@@ -11,15 +11,17 @@ export default function Footer() {
           {/* Brand */}
           <div>
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white font-serif text-sm font-bold text-[#24332A]">
-                SR
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F9F7F2] p-1.5 shadow-xs">
+                <img
+                  src="/logo-tumpeng-pasid.png"
+                  alt="Logo Tumpeng Pasid"
+                  className="h-full w-full object-contain"
+                />
               </div>
               <div>
-                <h3 className="font-serif text-lg font-bold">
-                  Dapur Tumpeng Ibu Sri Rahayu
-                </h3>
+                <h3 className="font-serif text-lg font-bold">Tumpeng Pasid</h3>
                 <p className="text-[10px] tracking-[0.14em] text-white/65 uppercase">
-                  Catering & Nasi Tumpeng Autentik
+                  Dapur Ibu Sri Rahayu • Autentik Nusantara
                 </p>
               </div>
             </div>
@@ -113,7 +115,6 @@ export default function Footer() {
           <p>
             © 2026 Dapur Tumpeng Ibu Sri Rahayu. Seluruh Hak Cipta Dilindungi.
           </p>
-          
         </div>
       </div>
     </footer>

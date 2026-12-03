@@ -1,8 +1,20 @@
 import { motion } from "framer-motion";
 import { Award, ArrowRight, SlidersHorizontal } from "lucide-react";
+import { useApp } from "../../context/AppContext";
 import { formatRupiah } from "../../utils/formatRupiah";
 
 export default function Hero() {
+  const { navigate } = useApp();
+
+  const handleGoCustom = () => {
+    navigate("menu");
+    setTimeout(() => {
+      document
+        .getElementById("custom-tumpeng")
+        ?.scrollIntoView({ behavior: "smooth" });
+    }, 120);
+  };
+
   return (
     <section
       id="beranda"
@@ -35,21 +47,23 @@ export default function Hero() {
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <a
-              href="#katalog"
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#24332A] px-6 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#1A251E]"
+            <button
+              type="button"
+              onClick={() => navigate("menu")}
+              className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-full bg-[#24332A] px-6 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#1A251E]"
             >
               <span>Lihat Katalog Paket</span>
               <ArrowRight className="h-4 w-4" />
-            </a>
+            </button>
 
-            <a
-              href="#custom-tumpeng"
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full border border-[#24332A]/70 bg-transparent px-6 py-3 text-sm font-semibold text-[#1F2421] transition hover:-translate-y-0.5 hover:border-[#24332A] hover:bg-white"
+            <button
+              type="button"
+              onClick={handleGoCustom}
+              className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[#24332A]/70 bg-transparent px-6 py-3 text-sm font-semibold text-[#1F2421] transition hover:-translate-y-0.5 hover:border-[#24332A] hover:bg-white"
             >
               <SlidersHorizontal className="h-4 w-4" />
               <span>Rancang Custom Tumpeng</span>
-            </a>
+            </button>
           </div>
 
           <div className="mt-9 grid max-w-md grid-cols-3 gap-4">
@@ -86,7 +100,6 @@ export default function Hero() {
           transition={{ duration: 0.5, delay: 0.08, ease: "easeOut" }}
           className="lg:col-span-6"
         >
-          {/* White outer frame sesuai desain */}
           <div className="relative overflow-hidden rounded-[26px] bg-white p-1.5 shadow-xl ring-1 ring-black/5">
             <div className="relative overflow-hidden rounded-[20px]">
               <img

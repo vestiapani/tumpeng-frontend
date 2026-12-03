@@ -1,20 +1,15 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useState,
+  useEffect,
   useCallback,
+  useRef,
 } from "react";
 import { cateringService } from "../services/cateringService";
 import { getMinOrderDateStr } from "../utils/formatRupiah";
 
 const AppContext = createContext(null);
-
-const STORAGE_KEYS = {
-  USER: "sri_rahayu_user",
-  CART: "sri_rahayu_cart",
-  LAST_ORDER: "sri_rahayu_last_order",
-};
 
 function readStorage(key, fallback) {
   try {
@@ -25,56 +20,108 @@ function readStorage(key, fallback) {
   }
 }
 
-export function AppProvider({ children }) {
-  const [user, setUser] = useState(() => readStorage(STORAGE_KEYS.USER, null));
-  const [cart, setCart] = useState(() => readStorage(STORAGE_KEYS.CART, []));
-  const [lastOrder, setLastOrder] = useState(() =>
-    readStorage(STORAGE_KEYS.LAST_ORDER, null),
-  );
-  // Pakai waktu lokal agar tidak geser 1 hari karena konversi UTC (WIB = UTC+7)
-  const getTodayStr = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  };
-  const [selectedDate, setSelectedDate] = useState(() => getMinOrderDateStr(2));
+function normalizeUser(rawUser) {
+  if (!rawUser || typeof rawUser !== "object") return null;
 
+  const resolvedName =
+    rawUser.fullName ||
+    rawUser.full_name ||
+    rawUser.name ||
+    rawUser.nama ||
+    rawUser.namaLengkap ||
+    rawUser.username ||
+    "";
+
+  const resolvedWa =
+    rawUser.whatsapp ||
+    rawUser.wa ||
+    rawUser.noWa ||
+    rawUser.nomorWa ||
+    rawUser.phone ||
+    rawUser.phoneNumber ||
+    rawUser.noHp ||
+    rawUser.telepon ||
+    "";
+
+  const resolvedMoment =
+    rawUser.eventMoment || rawUser.event_moment || "Syukuran";
+
+  return {
+    ...rawUser,
+    name: resolvedName,
+    fullName: resolvedName,
+    wa: resolvedWa,
+    whatsapp: resolvedWa,
+    eventMoment: resolvedMoment,
+    event_moment: resolvedMoment,
+  };
+}
+
+export function AppProvider({ children }) {
+  // 1. Navigasi 4 Halaman ('home' | 'menu' | 'schedule' | 'orders')
+  const [currentPage, setCurrentPage] = useState(() => {
+    const hash = window.location.hash.replace("#/", "");
+    return ["home", "menu", "schedule", "orders"].includes(hash)
+      ? hash
+      : "home";
+  });
+
+  // 2. Autentikasi Pelanggan
+  const [user, setUserState] = useState(() => {
+    const saved = readStorage("tp_user", null);
+    return saved ? normalizeUser(saved) : null;
+  });
+
+  const setUser = useCallback((nextUser) => {
+    if (typeof nextUser === "function") {
+      setUserState((prev) => normalizeUser(nextUser(prev)));
+    } else {
+      setUserState(normalizeUser(nextUser));
+    }
+  }, []);
+
+  // 3. Keranjang Belanja (Hanya aktif jika login)
+  const [cart, setCart] = useState(() => readStorage("tp_cart", []));
+
+  // 4. Data Live dari API (Menus & Reviews) + trigger refresh kalender
   const [menus, setMenus] = useState([]);
   const [menusLoading, setMenusLoading] = useState(true);
   const [reviews, setReviews] = useState([]);
+  const [calendarRefreshKey, setCalendarRefreshKey] = useState(0);
 
-  // Overlays state
+  // 5. Jadwal & Riwayat Pesanan
+  const [selectedDate, setSelectedDate] = useState(() => getMinOrderDateStr(2));
+  const [orders, setOrders] = useState(() => readStorage("tp_orders", []));
+  const [activeReviewOrder, setActiveReviewOrder] = useState(null);
+
+  // 6. Modals & Toast
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [successOrder, setSuccessOrder] = useState(null);
-  const [isReviewOpen, setIsReviewOpen] = useState(false);
-
-  // Toast state
+  const [successOrder, setSuccessOrderState] = useState(null);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const showToast = useCallback((message, type = "success") => {
-    setToast({ id: Date.now(), message, type });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    const normalizedType = type === "warning" ? "info" : type;
+    setToast({
+      id: Date.now(),
+      show: true,
+      message,
+      type: normalizedType,
+    });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+    }, 3500);
   }, []);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3200);
-    return () => clearTimeout(timer);
-  }, [toast]);
+  const hideToast = useCallback(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(null);
+  }, []);
 
-  // Persist to localStorage
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-  }, [user]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
-  }, [cart]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.LAST_ORDER, JSON.stringify(lastOrder));
-  }, [lastOrder]);
-
-  // Initial fetch menus & reviews via service layer
+  // Fetch awal Katalog Menu & Ulasan dari BE Live
   useEffect(() => {
     let active = true;
     async function loadInitialData() {
@@ -84,12 +131,13 @@ export function AppProvider({ children }) {
           cateringService.getMenus(),
           cateringService.getReviews(),
         ]);
-        if (active) {
-          setMenus(menuData);
-          setReviews(reviewData);
-        }
+        if (!active) return;
+        setMenus(Array.isArray(menuData) ? menuData : []);
+        setReviews(Array.isArray(reviewData) ? reviewData : []);
       } catch (err) {
-        if (active) showToast(err.message, "error");
+        if (active) {
+          showToast(err.message || "Gagal memuat data dari server.", "error");
+        }
       } finally {
         if (active) setMenusLoading(false);
       }
@@ -100,80 +148,272 @@ export function AppProvider({ children }) {
     };
   }, [showToast]);
 
+  const bumpCalendarRefresh = useCallback(() => {
+    setCalendarRefreshKey((k) => k + 1);
+  }, []);
+
+  // Navigasi antar-halaman
+  const navigate = useCallback((page) => {
+    setCurrentPage(page);
+    window.location.hash = page === "home" ? "" : `/${page}`;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const rawHash = window.location.hash;
+      if (rawHash === "#menu" || rawHash === "#katalog") {
+        navigate("menu");
+        return;
+      }
+      const hash = rawHash.replace("#/", "");
+      if (["home", "menu", "schedule", "orders"].includes(hash)) {
+        setCurrentPage(hash);
+      } else if (!hash) {
+        setCurrentPage("home");
+      }
+    };
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, [navigate]);
+
+  // Sinkronisasi localStorage
+  useEffect(() => {
+    if (user) {
+      localStorage.setItem("tp_user", JSON.stringify(user));
+    } else {
+      localStorage.removeItem("tp_user");
+      setCart([]);
+      localStorage.removeItem("tp_cart");
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user) {
+      localStorage.setItem("tp_cart", JSON.stringify(cart));
+    }
+  }, [cart, user]);
+
+  useEffect(() => {
+    localStorage.setItem("tp_orders", JSON.stringify(orders));
+  }, [orders]);
+
+  // Simpan pesanan baru hasil POST /api/orders ke riwayat lokal & buka OrderSuccessModal
+  const setSuccessOrder = useCallback(
+    (orderData) => {
+      setSuccessOrderState(orderData);
+      if (orderData && typeof orderData === "object") {
+        const orderId =
+          orderData.order_id ||
+          orderData.orderCode ||
+          orderData.orderId ||
+          orderData.id ||
+          `TMP-${Date.now().toString().slice(-4)}`;
+
+        const normalizedOrder = {
+          ...orderData,
+          id: orderId,
+          order_id: orderId,
+          orderCode: orderId,
+          userEmail: user?.email || orderData.userEmail || "guest",
+          status: orderData.status || "Menunggu Konfirmasi WA",
+          createdAt: orderData.createdAt || new Date().toLocaleString("id-ID"),
+        };
+
+        setOrders((prev) => {
+          const exists = prev.some(
+            (item) => (item.order_id || item.id) === orderId,
+          );
+          if (exists) {
+            return prev.map((item) =>
+              (item.order_id || item.id) === orderId ? normalizedOrder : item,
+            );
+          }
+          return [normalizedOrder, ...prev];
+        });
+      }
+    },
+    [user],
+  );
+
+  // Sinkronkan perubahan status order (hasil PATCH /api/orders/:id/status)
+  const updateOrderStatusLocal = useCallback((orderId, nextStatus) => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        (order.order_id || order.id) === orderId
+          ? { ...order, status: nextStatus }
+          : order,
+      ),
+    );
+    setSuccessOrderState((prev) =>
+      prev && (prev.order_id || prev.id) === orderId
+        ? { ...prev, status: nextStatus }
+        : prev,
+    );
+  }, []);
+
+  // GUARD WAJIB LOGIN: Tambah ke keranjang
   const addToCart = useCallback(
     (item) => {
-      setCart((prev) => {
-        const existingIndex = prev.findIndex((c) => c.id === item.id);
+      if (!user) {
+        showToast(
+          "Silakan login atau daftar akun terlebih dahulu sebelum menambahkan pesanan ke keranjang.",
+          "info",
+        );
+        setIsAuthModalOpen(true);
+        return false;
+      }
+
+      setCart((prevCart) => {
+        const existingIndex = prevCart.findIndex((i) => i.id === item.id);
         if (existingIndex > -1) {
-          const updated = [...prev];
+          const updated = [...prevCart];
           updated[existingIndex] = {
             ...updated[existingIndex],
-            qty: updated[existingIndex].qty + 1,
+            qty: (updated[existingIndex].qty || 1) + (item.qty || 1),
           };
           return updated;
         }
-        return [...prev, { ...item, qty: 1 }];
+        return [...prevCart, { ...item, qty: item.qty || 1 }];
       });
-      showToast(`"${item.name}" ditambahkan ke keranjang.`);
+
+      showToast(`${item.name} berhasil ditambahkan ke keranjang.`, "success");
+      return true;
     },
-    [showToast],
+    [user, showToast],
   );
 
-  const updateCartQty = useCallback((id, delta) => {
+  // GUARD WAJIB LOGIN: Buka keranjang
+  const openCart = useCallback(() => {
+    if (!user) {
+      showToast(
+        "Silakan login terlebih dahulu untuk membuka keranjang pesanan.",
+        "info",
+      );
+      setIsAuthModalOpen(true);
+      return;
+    }
+    setIsCartOpen(true);
+  }, [user, showToast]);
+
+  const closeCart = useCallback(() => setIsCartOpen(false), []);
+
+  const removeFromCart = useCallback((id) => {
+    setCart((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const updateCartQty = useCallback((id, deltaOrQty, isAbsolute = false) => {
     setCart((prev) =>
       prev
-        .map((item) =>
-          item.id === id ? { ...item, qty: item.qty + delta } : item,
-        )
+        .map((item) => {
+          if (item.id !== id) return item;
+          const nextQty = isAbsolute
+            ? deltaOrQty
+            : (item.qty || 1) + deltaOrQty;
+          return { ...item, qty: nextQty };
+        })
         .filter((item) => item.qty > 0),
     );
   }, []);
 
   const clearCart = useCallback(() => setCart([]), []);
 
-  const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
-  const cartTotal = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
-
-  const logoutUser = useCallback(() => {
-    setUser(null);
-    showToast("Anda telah keluar dari sesi pelanggan.", "info");
-  }, [showToast]);
-
-  const addReviewLocal = useCallback((newReview) => {
+  const addReview = useCallback((newReview) => {
     setReviews((prev) => [newReview, ...prev]);
-    setLastOrder((prev) => (prev ? { ...prev, reviewed: true } : prev));
   }, []);
+
+  const openReviewForOrder = useCallback((order = null) => {
+    setActiveReviewOrder(order);
+    setIsReviewModalOpen(true);
+  }, []);
+
+  const logout = useCallback(() => {
+    setUser(null);
+    setIsCartOpen(false);
+    showToast("Anda telah keluar dari akun.", "info");
+    navigate("home");
+  }, [setUser, showToast, navigate]);
+
+  const cartCount = user
+    ? cart.reduce((sum, item) => sum + (item.qty || 1), 0)
+    : 0;
+
+  const cartTotal = user
+    ? cart.reduce((sum, item) => sum + (item.price || 0) * (item.qty || 1), 0)
+    : 0;
+
+  const latestOrder = orders[0] || null;
+  const resolvedLastOrder = activeReviewOrder || successOrder || latestOrder;
 
   return (
     <AppContext.Provider
       value={{
+        // Navigasi
+        currentPage,
+        setCurrentPage,
+        navigate,
+
+        // Data Live API
+        menus,
+        menusLoading,
+        calendarRefreshKey,
+        bumpCalendarRefresh,
+
+        // Auth & Alias
         user,
         setUser,
-        logoutUser,
+        currentUser: user,
+        logout,
+        logoutUser: logout,
+        isAuthModalOpen,
+        setIsAuthModalOpen,
+        isAuthOpen: isAuthModalOpen,
+        setIsAuthOpen: setIsAuthModalOpen,
+        openAuthModal: () => setIsAuthModalOpen(true),
+        closeAuthModal: () => setIsAuthModalOpen(false),
+
+        // Cart & Alias
         cart,
+        setCart,
         addToCart,
+        removeFromCart,
         updateCartQty,
         clearCart,
         cartCount,
         cartTotal,
-        selectedDate,
-        setSelectedDate,
-        lastOrder,
-        setLastOrder,
-        menus,
-        menusLoading,
-        reviews,
-        addReviewLocal,
         isCartOpen,
         setIsCartOpen,
-        isAuthOpen,
-        setIsAuthOpen,
+        openCart,
+        closeCart,
+
+        // Jadwal, Pesanan & Ulasan
+        selectedDate,
+        setSelectedDate,
+        orders,
+        setOrders,
+        updateOrderStatusLocal,
+        reviews,
+        setReviews,
+        addReview,
+        addReviewLocal: addReview,
+
+        // Modal Sukses Order & Pesanan Aktif
         successOrder,
         setSuccessOrder,
-        isReviewOpen,
-        setIsReviewOpen,
+        latestOrder,
+        lastOrder: resolvedLastOrder,
+        setLastOrder: setSuccessOrder,
+
+        // Modal Review & Toast (alias lengkap untuk ReviewModal & OrdersPage)
+        isReviewModalOpen,
+        setIsReviewModalOpen,
+        isReviewOpen: isReviewModalOpen,
+        setIsReviewOpen: setIsReviewModalOpen,
+        openReviewForOrder,
         toast,
+        setToast,
         showToast,
+        hideToast,
       }}
     >
       {children}
@@ -181,8 +421,4 @@ export function AppProvider({ children }) {
   );
 }
 
-export function useApp() {
-  const ctx = useContext(AppContext);
-  if (!ctx) throw new Error("useApp harus dipakai di dalam AppProvider");
-  return ctx;
-}
+export const useApp = () => useContext(AppContext);

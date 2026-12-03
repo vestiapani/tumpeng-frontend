@@ -1,216 +1,322 @@
-import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { Check, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { MENU_CATEGORIES } from "../../data/mockData";
 import { formatRupiah } from "../../utils/formatRupiah";
 import SkeletonCard from "../ui/SkeletonCard";
 
 export default function MenuCatalog() {
-  const { menus, menusLoading, addToCart } = useApp();
-  const [activeCategory, setActiveCategory] = useState("Semua");
-  const [activeCardId, setActiveCardId] = useState(null);
-  const cardRefs = useRef({});
+  const { menus, menusLoading, user, addToCart } = useApp();
+  const [selectedCategory, setSelectedCategory] = useState("Semua");
 
-  const filteredMenus =
-    activeCategory === "Semua"
-      ? menus
-      : menus.filter((item) => item.category === activeCategory);
+  const categories = useMemo(() => {
+    const dbCategories = menus.map((m) => m.category).filter(Boolean);
+    return Array.from(new Set([...MENU_CATEGORIES, ...dbCategories]));
+  }, [menus]);
 
-  // Auto-hover card yang berada di tengah layar khusus tampilan 1 kolom mobile (< 640px)
-  useEffect(() => {
-    if (menusLoading) return;
-    const mq = window.matchMedia("(max-width: 639px)");
-    let observer = null;
-    const visibleIds = new Set();
-
-    const pickCenterCard = () => {
-      if (visibleIds.size === 0) {
-        setActiveCardId(null);
-        return;
-      }
-      const midY = window.innerHeight / 2;
-      let closestId = null;
-      let minDist = Infinity;
-
-      visibleIds.forEach((id) => {
-        const el = cardRefs.current[id];
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        const dist = Math.abs(rect.top + rect.height / 2 - midY);
-        if (dist < minDist) {
-          minDist = dist;
-          closestId = id;
-        }
-      });
-      setActiveCardId(closestId);
-    };
-
-    const setup = () => {
-      observer?.disconnect();
-      visibleIds.clear();
-      if (!mq.matches) {
-        setActiveCardId(null);
-        return;
-      }
-      observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            const id = entry.target.dataset.menuId;
-            if (entry.isIntersecting) visibleIds.add(id);
-            else visibleIds.delete(id);
-          });
-          pickCenterCard();
-        },
-        { rootMargin: "-35% 0px -35% 0px", threshold: 0 },
-      );
-      Object.values(cardRefs.current).forEach(
-        (el) => el && observer.observe(el),
-      );
-    };
-
-    setup();
-    mq.addEventListener("change", setup);
-    return () => {
-      mq.removeEventListener("change", setup);
-      observer?.disconnect();
-    };
-  }, [menusLoading, activeCategory, filteredMenus.length]);
+  const filteredPackages = useMemo(() => {
+    if (selectedCategory === "Semua") return menus;
+    return menus.filter((pkg) => pkg.category === selectedCategory);
+  }, [menus, selectedCategory]);
 
   return (
-    <section id="katalog" className="py-14 sm:py-20">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="text-center">
-          <p className="text-[11px] font-bold tracking-[0.18em] text-[#8D7B5A] uppercase">
-            Sajian Pilihan
-          </p>
-          <h2 className="mt-2 font-serif text-3xl font-bold text-[#1F2421] sm:text-4xl">
-            Katalog Paket Tumpeng & Catering
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-[#666E68]">
-            Pilih paket menu siap pesan yang telah kami kurasi untuk acara
-            keluarga, wisuda, pengajian, maupun rapat kantor.
+    <section
+      id="katalog"
+      style={{ maxWidth: "1140px", margin: "0 auto", padding: "2rem 1.25rem" }}
+    >
+      <style>{`
+        .tp-cat-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          flex-wrap: wrap;
+          gap: 1rem;
+          margin-bottom: 1.5rem;
+        }
+        .tp-cat-title {
+          font-family: var(--font-serif);
+          font-size: 1.85rem;
+          font-weight: 700;
+          color: #1f3324;
+          margin: 0 0 0.35rem;
+        }
+        .tp-cat-sub {
+          color: #5d685f;
+          margin: 0;
+          font-size: 0.95rem;
+        }
+        .tp-filter-bar {
+          display: flex;
+          gap: 0.45rem;
+          flex-wrap: wrap;
+          margin-bottom: 1.75rem;
+        }
+        .tp-filter-pill {
+          background: #ffffff;
+          border: 1px solid #dfd9ce;
+          color: #5d685f;
+          padding: 0.45rem 0.95rem;
+          border-radius: 999px;
+          font-size: 0.85rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: 0.2s ease;
+        }
+        .tp-filter-pill:hover {
+          border-color: #1f3324;
+          color: #1f3324;
+        }
+        .tp-filter-pill.active {
+          background: #1f3324;
+          border-color: #1f3324;
+          color: #ffffff;
+        }
+        .tp-menu-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+          gap: 1.35rem;
+        }
+        .tp-menu-card {
+          background: #ffffff;
+          border: 1px solid #dfd9ce;
+          border-radius: 16px;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .tp-menu-card:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 10px 24px rgba(31, 51, 36, 0.08);
+        }
+        .tp-card-media {
+          position: relative;
+          height: 196px;
+          background: #f2efe7;
+          overflow: hidden;
+        }
+        .tp-card-img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+          transition: transform 0.35s ease;
+        }
+        .tp-menu-card:hover .tp-card-img {
+          transform: scale(1.04);
+        }
+        .tp-card-body {
+          padding: 1.25rem 1.35rem 1.35rem;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          flex: 1;
+        }
+        .tp-card-top {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 0.5rem;
+          margin-bottom: 0.5rem;
+        }
+        .tp-card-cat {
+          font-size: 0.72rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          color: #6d826f;
+        }
+        .tp-card-badge {
+          background: #e6ece6;
+          color: #1f3324;
+          font-size: 0.72rem;
+          font-weight: 700;
+          padding: 0.2rem 0.6rem;
+          border-radius: 999px;
+          white-space: nowrap;
+        }
+        .tp-card-name {
+          font-family: var(--font-serif);
+          font-size: 1.2rem;
+          font-weight: 700;
+          color: #1f3324;
+          margin: 0 0 0.6rem;
+        }
+        .tp-card-list {
+          margin: 0 0 1.1rem;
+          padding-left: 1.15rem;
+          font-size: 0.84rem;
+          color: #3d473f;
+          list-style-type: disc;
+        }
+        .tp-card-list li {
+          margin-bottom: 0.25rem;
+        }
+        .tp-card-footer {
+          border-top: 1px solid #eeeae1;
+          padding-top: 0.95rem;
+        }
+        .tp-card-price-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          gap: 0.5rem;
+          margin-bottom: 0.75rem;
+        }
+        .tp-card-price {
+          font-size: 1.18rem;
+          font-weight: 700;
+          color: #1f3324;
+        }
+        .tp-card-portion {
+          font-size: 0.78rem;
+          color: #6d826f;
+          font-weight: 600;
+          text-align: right;
+        }
+        .tp-add-btn {
+          width: 100%;
+          padding: 0.72rem 1rem;
+          border-radius: 999px;
+          font-size: 0.9rem;
+          font-weight: 600;
+          cursor: pointer;
+          border: none;
+          background: #1f3324;
+          color: #ffffff;
+          transition: 0.2s ease;
+        }
+        .tp-add-btn:hover {
+          background: #2e4a35;
+        }
+        .tp-add-btn.guest {
+          background: #f3efe6;
+          color: #1f3324;
+          border: 1.5px solid #c69c4e;
+        }
+        .tp-add-btn.guest:hover {
+          background: #ebe3d3;
+        }
+      `}</style>
+
+      <div className="tp-cat-header">
+        <div>
+          <h2 className="tp-cat-title">Katalog Paket Tumpeng & Catering</h2>
+          <p className="tp-cat-sub">
+            Pemesanan minimal H-2 sebelum acara. Tersedia skema DP 50% atau
+            Lunas 100%.
           </p>
         </div>
+      </div>
 
-        {/* Filter Kategori */}
-        <div className="no-scrollbar -mx-4 mt-7 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
-          {MENU_CATEGORIES.map((category) => {
-            const isActive = activeCategory === category;
+      {/* Filter Kategori */}
+      <div className="tp-filter-bar">
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            className={`tp-filter-pill ${selectedCategory === cat ? "active" : ""}`}
+            onClick={() => setSelectedCategory(cat)}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      {/* Grid Daftar Paket dari API Live */}
+      {menusLoading ? (
+        <div className="tp-menu-grid">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
+        </div>
+      ) : filteredPackages.length === 0 ? (
+        <div
+          style={{
+            background: "#ffffff",
+            border: "1px solid #dfd9ce",
+            borderRadius: "16px",
+            padding: "2rem",
+            textAlign: "center",
+            color: "#5d685f",
+          }}
+        >
+          Belum ada paket tersedia untuk kategori ini.
+        </div>
+      ) : (
+        <div className="tp-menu-grid">
+          {filteredPackages.map((item) => {
+            const dishList = Array.isArray(item.items)
+              ? item.items
+              : Array.isArray(item.includes)
+                ? item.includes
+                : [];
+            const portionText =
+              item.portionsLabel ||
+              (item.portions ? `${item.portions} Porsi` : "Paket Catering");
+
             return (
-              <button
-                key={category}
-                type="button"
-                onClick={() => setActiveCategory(category)}
-                className={`min-h-[38px] shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                  isActive
-                    ? "bg-[#24332A] text-white shadow-sm"
-                    : "border border-[#E5E0D5] bg-white text-[#4E5650] hover:border-[#24332A] hover:text-[#1F2421]"
-                }`}
-              >
-                {category}
-              </button>
+              <article key={item.id} className="tp-menu-card">
+                <div className="tp-card-media">
+                  <img
+                    src={item.image_url}
+                    alt={item.name}
+                    loading="lazy"
+                    className="tp-card-img"
+                  />
+                </div>
+
+                <div className="tp-card-body">
+                  <div>
+                    <div className="tp-card-top">
+                      <span className="tp-card-cat">{item.category}</span>
+                      {item.badge && (
+                        <span className="tp-card-badge">{item.badge}</span>
+                      )}
+                    </div>
+                    <h3 className="tp-card-name">{item.name}</h3>
+                    {dishList.length > 0 && (
+                      <ul className="tp-card-list">
+                        {dishList.map((inc, idx) => (
+                          <li key={idx}>{inc}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="tp-card-footer">
+                    <div className="tp-card-price-row">
+                      <span className="tp-card-price">
+                        {formatRupiah(item.price)}
+                      </span>
+                      <span className="tp-card-portion">{portionText}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`tp-add-btn ${!user ? "guest" : ""}`}
+                      onClick={() =>
+                        addToCart({
+                          id: item.id,
+                          name: item.name,
+                          category: item.category,
+                          portions: item.portions || 1,
+                          portionsLabel: portionText,
+                          price: Number(item.price) || 0,
+                          image_url: item.image_url,
+                          isCustom: false,
+                        })
+                      }
+                    >
+                      {user ? "+ Tambah ke Keranjang" : "Login untuk Memesan"}
+                    </button>
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>
-
-        {/* Grid Katalog */}
-        <div className="mt-8 grid gap-5 sm:mt-10 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-          {menusLoading
-            ? Array.from({ length: 6 }).map((_, idx) => (
-                <SkeletonCard key={idx} />
-              ))
-            : filteredMenus.map((menu, index) => {
-                const isScrollHovered = activeCardId === menu.id;
-                return (
-                  <motion.article
-                    key={menu.id}
-                    ref={(el) => {
-                      if (el) cardRefs.current[menu.id] = el;
-                      else delete cardRefs.current[menu.id];
-                    }}
-                    data-menu-id={menu.id}
-                    initial={{ opacity: 0, y: 16 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.12 }}
-                    transition={{
-                      duration: 0.32,
-                      delay: (index % 3) * 0.05,
-                      ease: "easeOut",
-                    }}
-                    className={`group flex flex-col overflow-hidden rounded-2xl border bg-white transition-all duration-300 sm:hover:-translate-y-1 sm:hover:shadow-lg ${
-                      isScrollHovered
-                        ? "-translate-y-1.5 border-[#24332A]/40 shadow-xl"
-                        : "border-[#E5E0D5]"
-                    }`}
-                  >
-                    <div className="relative h-48 overflow-hidden bg-[#ECE8DF]">
-                      <img
-                        src={menu.image_url}
-                        alt={menu.name}
-                        loading="lazy"
-                        className={`h-full w-full object-cover transition duration-500 sm:group-hover:scale-105 ${
-                          isScrollHovered ? "scale-105" : ""
-                        }`}
-                      />
-                      {menu.badge && (
-                        <span className="absolute top-3 left-3 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-[#1F2421] shadow-sm">
-                          {menu.badge}
-                        </span>
-                      )}
-                      <span className="absolute right-3 bottom-3 rounded-full bg-[#1F2421]/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-                        {menu.portionsLabel}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-1 flex-col p-5">
-                      <h3 className="font-serif text-lg font-bold text-[#1F2421]">
-                        {menu.name}
-                      </h3>
-
-                      <ul className="mt-3 flex-1 space-y-1.5 text-xs text-[#5A625C]">
-                        {menu.items.map((lauk) => (
-                          <li key={lauk} className="flex items-start gap-2">
-                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#158059]" />
-                            <span>{lauk}</span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <div className="mt-5 flex items-center justify-between gap-2 border-t border-[#F0ECE3] pt-4">
-                        <div>
-                          <p className="text-[11px] text-[#666E68]">
-                            Harga Paket
-                          </p>
-                          <p className="text-base font-bold text-[#1F2421]">
-                            {formatRupiah(menu.price)}
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            addToCart({
-                              id: menu.id,
-                              name: menu.name,
-                              portions: menu.portions,
-                              portionsLabel: menu.portionsLabel,
-                              price: menu.price,
-                              isCustom: false,
-                            })
-                          }
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#24332A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1A251E] active:scale-95"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span>Tambah ke Keranjang</span>
-                        </button>
-                      </div>
-                    </div>
-                  </motion.article>
-                );
-              })}
-        </div>
-      </div>
+      )}
     </section>
   );
 }

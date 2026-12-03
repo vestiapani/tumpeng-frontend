@@ -1,353 +1,480 @@
-import { useState, useMemo } from "react";
-import { ShoppingCart, Triangle, Package, Check, Flame } from "lucide-react";
+import { useState } from "react";
+import { Check } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import {
-  CUSTOM_FORMATS,
-  CUSTOM_SIDE_DISHES,
-  SPICE_LEVELS,
-} from "../../data/mockData";
 import { formatRupiah } from "../../utils/formatRupiah";
-import CustomSelect from "../ui/CustomSelect";
+
+const SIZES = [
+  { id: "10p", portions: 10, label: "10 Porsi", basePrice: 310000 },
+  { id: "15p", portions: 15, label: "15 Porsi", basePrice: 445000 },
+  { id: "20p", portions: 20, label: "20 Porsi", basePrice: 575000 },
+  { id: "30p", portions: 30, label: "30 Porsi", basePrice: 820000 },
+];
+
+const RICE_OPTIONS = [
+  { id: "kuning", label: "Nasi Kuning Kunyit Rempah", extra: 0 },
+  { id: "uduk", label: "Nasi Uduk Pandan Gurih", extra: 0 },
+  { id: "liwet", label: "Nasi Liwet Teri Medan", extra: 20000 },
+  { id: "hijau", label: "Nasi Hijau Daun Suji", extra: 25000 },
+];
+
+const MAIN_DISHES = [
+  { id: "ayam-lengkuas", label: "Ayam Goreng Lengkuas", extra: 0 },
+  { id: "ayam-madu", label: "Ayam Bakar Madu", extra: 15000 },
+  { id: "empal-gepuk", label: "Empal Gepuk Serundeng", extra: 45000 },
+  { id: "rendang", label: "Rendang Daging Sapi", extra: 55000 },
+];
+
+const SIDE_DISHES = [
+  "Sambal Goreng Kentang Ati",
+  "Perkedel Kentang",
+  "Urap Sayur Kelapa Sangrai",
+  "Telur Balado",
+  "Kering Tempe Kacang",
+  "Mie Goreng Jawa",
+];
 
 export default function CustomBuilder() {
-  const { addToCart, showToast } = useApp();
+  const { user, addToCart } = useApp();
 
-  const [formatId, setFormatId] = useState("tumpeng");
-  const [portions, setPortions] = useState(10);
-  const [selectedDishes, setSelectedDishes] = useState([
-    "ayam-bakar",
-    "kentang-ati",
-    "perkedel",
-    "telur-balado",
+  const [selectedSize, setSelectedSize] = useState(SIZES[0]);
+  const [selectedRice, setSelectedRice] = useState(RICE_OPTIONS[0]);
+  const [selectedMain, setSelectedMain] = useState(MAIN_DISHES[0]);
+  const [selectedSides, setSelectedSides] = useState([
+    "Sambal Goreng Kentang Ati",
+    "Perkedel Kentang",
+    "Urap Sayur Kelapa Sangrai",
   ]);
-  const [spiceLevel, setSpiceLevel] = useState("Sedang");
-  const [topperText, setTopperText] = useState("");
+  const [customNote, setCustomNote] = useState("");
 
-  const activeFormat = useMemo(
-    () => CUSTOM_FORMATS.find((f) => f.id === formatId) || CUSTOM_FORMATS[0],
-    [formatId],
-  );
-
-  const chosenDishObjects = useMemo(
-    () => CUSTOM_SIDE_DISHES.filter((d) => selectedDishes.includes(d.id)),
-    [selectedDishes],
-  );
-
-  const spiceOptions = useMemo(
-    () =>
-      SPICE_LEVELS.map((s) => ({
-        value: s.value,
-        label: s.label,
-        description: s.description,
-        meta: (
-          <span className="inline-flex items-center gap-0.5">
-            {s.level === 0 ? (
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            ) : (
-              Array.from({ length: s.level }).map((_, idx) => (
-                <Flame
-                  key={idx}
-                  className={`h-3.5 w-3.5 ${
-                    s.level === 2 ? "text-rose-500" : "text-amber-500"
-                  }`}
-                />
-              ))
-            )}
-          </span>
-        ),
-      })),
-    [],
-  );
-
-  const pricePerPortion = useMemo(() => {
-    const sidesSum = chosenDishObjects.reduce(
-      (sum, item) => sum + item.price,
-      0,
-    );
-    return activeFormat.basePricePerPortion + sidesSum;
-  }, [activeFormat, chosenDishObjects]);
-
-  const totalPrice = pricePerPortion * portions;
-
-  const toggleDish = (id) => {
-    setSelectedDishes((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+  const toggleSideDish = (dish) => {
+    setSelectedSides((prev) =>
+      prev.includes(dish)
+        ? prev.filter((item) => item !== dish)
+        : [...prev, dish],
     );
   };
 
-  const handleAddCustom = () => {
-    if (chosenDishObjects.length === 0) {
-      showToast("Pilih minimal 1 lauk pendamping terlebih dahulu.", "error");
-      return;
-    }
+  const extraSideCount = Math.max(0, selectedSides.length - 3);
+  const extraSideCost = extraSideCount * 25000;
+  const totalPrice =
+    selectedSize.basePrice +
+    selectedRice.extra +
+    selectedMain.extra +
+    extraSideCost;
 
-    const laukNames = chosenDishObjects.map((d) => d.name).join(", ");
-    const topperTrimmed = topperText.trim();
-    const topperPart = topperTrimmed ? ` • Topper: "${topperTrimmed}"` : "";
-    const customSummary = `Lauk: ${laukNames} • Sambal: ${spiceLevel}${topperPart}`;
-    const customTitle = `${activeFormat.shortLabel} (${portions} Porsi)`;
+  const handleAddCustomOrder = () => {
+    const sideCode = selectedSides.join("-").slice(0, 20) || "tanpa-lauk";
+    const summary = `${selectedRice.label}, ${selectedMain.label}, Pelengkap: ${
+      selectedSides.join(", ") || "-"
+    }${customNote.trim() ? ` | Ucapan: "${customNote.trim()}"` : ""}`;
 
-    addToCart({
-      id: `custom-${formatId}-${portions}-${[...selectedDishes].sort().join("_")}-${spiceLevel}-${topperTrimmed}`,
-      name: customTitle,
-      portions,
-      portionsLabel: `${portions} Porsi`,
+    const customItem = {
+      id: `custom-${selectedSize.id}-${selectedRice.id}-${selectedMain.id}-${sideCode}`,
+      category: "Tumpeng Custom",
+      name: `Tumpeng Custom (${selectedSize.label})`,
+      portions: selectedSize.portions,
+      portionsLabel: selectedSize.label,
       price: totalPrice,
+      qty: 1,
       isCustom: true,
-      customSummary,
+      description: summary,
+      customSummary: summary,
       customMeta: {
-        format: activeFormat.label,
-        dishes: chosenDishObjects.map((d) => d.name),
-        spiceLevel,
-        topper: topperTrimmed,
+        size: selectedSize.label,
+        rice: selectedRice.label,
+        mainDish: selectedMain.label,
+        dishes: selectedSides,
+        topper: customNote.trim(),
       },
-    });
+    };
+
+    addToCart(customItem);
   };
 
   return (
     <section
       id="custom-tumpeng"
-      className="bg-[#24332A] py-14 text-white sm:py-20"
+      style={{
+        maxWidth: "1140px",
+        margin: "1rem auto 3rem",
+        padding: "0 1.25rem",
+      }}
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        {/* Header khusus Mobile */}
-        <div className="mb-6 lg:hidden">
-          <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold tracking-[0.16em] text-white/85 uppercase">
-            Racik Sajian Mandiri
-          </span>
-          <h2 className="mt-3 font-serif text-3xl leading-tight font-bold">
-            Rancang Custom Tumpeng Sesuai Selera Anda
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-white/75">
-            Sesuaikan jumlah porsi dengan tamu undangan Anda, pilih lauk
-            pendamping favorit keluarga, atur tingkat kepedasan sambal, dan
-            tambahkan ucapan spesial di atas tumpeng.
-          </p>
-        </div>
+      <style>{`
+        .tp-builder-wrap {
+          background: #ffffff;
+          border: 1px solid #dfd9ce;
+          border-radius: 20px;
+          padding: 2rem;
+        }
+        .tp-builder-grid {
+          display: grid;
+          grid-template-columns: 1.35fr 0.85fr;
+          gap: 1.75rem;
+          margin-top: 1.5rem;
+        }
+        .tp-step-block {
+          margin-bottom: 1.35rem;
+        }
+        .tp-step-label {
+          display: block;
+          font-weight: 700;
+          color: #1f3324;
+          font-size: 0.92rem;
+          margin-bottom: 0.55rem;
+        }
+        .tp-opt-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          gap: 0.55rem;
+        }
+        .tp-opt-btn {
+          text-align: left;
+          background: #fcfbf9;
+          border: 1.5px solid #dfd9ce;
+          border-radius: 12px;
+          padding: 0.65rem 0.85rem;
+          cursor: pointer;
+          transition: 0.2s ease;
+        }
+        .tp-opt-btn:hover {
+          border-color: #6d826f;
+        }
+        .tp-opt-btn.active {
+          background: #e6ece6;
+          border-color: #1f3324;
+        }
+        .tp-opt-title {
+          display: block;
+          font-weight: 600;
+          font-size: 0.88rem;
+          color: #1f3324;
+        }
+        .tp-opt-sub {
+          display: block;
+          font-size: 0.78rem;
+          color: #6d826f;
+          margin-top: 0.15rem;
+        }
+        .tp-side-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+          gap: 0.55rem;
+        }
+        .tp-side-check {
+          display: flex;
+          align-items: center;
+          gap: 0.65rem;
+          font-size: 0.86rem;
+          font-weight: 500;
+          color: #2d382f;
+          background: #fcfbf9;
+          border: 1.5px solid #dfd9ce;
+          padding: 0.65rem 0.85rem;
+          border-radius: 12px;
+          cursor: pointer;
+          user-select: none;
+          transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+        .tp-side-check:hover {
+          border-color: #6d826f;
+        }
+        .tp-side-check.active {
+          background: #e6ece6;
+          border-color: #1f3324;
+          color: #1f3324;
+          font-weight: 600;
+        }
+        .tp-side-check:focus-within {
+          outline: 2px solid rgba(31, 51, 36, 0.25);
+          outline-offset: 1px;
+        }
+        .tp-check-box {
+          width: 18px;
+          height: 18px;
+          border-radius: 6px;
+          border: 1.5px solid #c5beb1;
+          background: #ffffff;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          color: #ffffff;
+          transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+        }
+        .tp-side-check.active .tp-check-box {
+          background: #1f3324;
+          border-color: #1f3324;
+        }
+        .tp-side-check:active .tp-check-box {
+          transform: scale(0.92);
+        }
+        .tp-summary-card {
+          background: #f7f5f0;
+          border: 1px solid #dfd9ce;
+          border-radius: 16px;
+          padding: 1.4rem;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+        .tp-summary-row {
+          display: flex;
+          justify-content: space-between;
+          gap: 0.5rem;
+          font-size: 0.88rem;
+          padding: 0.45rem 0;
+          border-bottom: 1px dashed #d6cfc2;
+          color: #3d473f;
+        }
+        .tp-builder-cta {
+          width: 100%;
+          padding: 0.8rem 1.1rem;
+          border-radius: 999px;
+          font-size: 0.94rem;
+          font-weight: 600;
+          cursor: pointer;
+          border: none;
+          background: #1f3324;
+          color: #ffffff;
+          margin-top: 1.1rem;
+          transition: 0.2s ease;
+        }
+        .tp-builder-cta:hover {
+          background: #2e4a35;
+        }
+        .tp-builder-cta.guest {
+          background: #f3efe6;
+          color: #1f3324;
+          border: 1.5px solid #c69c4e;
+        }
+        @media (max-width: 820px) {
+          .tp-builder-grid {
+            grid-template-columns: 1fr;
+          }
+          .tp-builder-wrap {
+            padding: 1.35rem;
+          }
+        }
+      `}</style>
 
-        <div className="grid items-start gap-7 lg:grid-cols-12 lg:gap-10">
-          {/* Kolom Kiri (Desktop) / Bawah (Mobile): Heading + Kartu Ringkasan */}
-          <div className="order-2 lg:order-1 lg:col-span-5">
-            <div className="hidden lg:block">
-              <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold tracking-[0.16em] text-white/85 uppercase">
-                Racik Sajian Mandiri
-              </span>
-              <h2 className="mt-3 font-serif text-4xl leading-tight font-bold">
-                Rancang Custom Tumpeng Sesuai Selera Anda
-              </h2>
-              <p className="mt-4 text-sm leading-relaxed text-white/75">
-                Sesuaikan jumlah porsi dengan tamu undangan Anda, pilih lauk
-                pendamping favorit keluarga, atur tingkat kepedasan sambal, dan
-                tambahkan ucapan spesial di atas tumpeng.
-              </p>
+      <div className="tp-builder-wrap">
+        <span
+          style={{
+            display: "inline-block",
+            background: "#e6ece6",
+            color: "#1f3324",
+            fontSize: "0.75rem",
+            fontWeight: 700,
+            padding: "0.25rem 0.75rem",
+            borderRadius: "999px",
+            textTransform: "uppercase",
+            letterSpacing: "0.05em",
+            marginBottom: "0.5rem",
+          }}
+        >
+          Racik Paket Sendiri
+        </span>
+        <h2
+          style={{
+            fontFamily: "var(--font-serif)",
+            fontSize: "1.65rem",
+            fontWeight: 700,
+            color: "#1f3324",
+            margin: "0 0 0.3rem",
+          }}
+        >
+          Custom Tumpeng Sesuai Kebutuhan Acara
+        </h2>
+        <p style={{ color: "#5d685f", margin: 0, fontSize: "0.94rem" }}>
+          Sesuaikan jumlah porsi, jenis nasi, lauk utama, hingga kartu ucapan
+          tumpeng Anda.
+        </p>
+
+        <div className="tp-builder-grid">
+          <div>
+            <div className="tp-step-block">
+              <span className="tp-step-label">1. Pilih Ukuran Porsi</span>
+              <div className="tp-opt-grid">
+                {SIZES.map((size) => (
+                  <button
+                    key={size.id}
+                    type="button"
+                    className={`tp-opt-btn ${selectedSize.id === size.id ? "active" : ""}`}
+                    onClick={() => setSelectedSize(size)}
+                  >
+                    <span className="tp-opt-title">{size.label}</span>
+                    <span className="tp-opt-sub">
+                      {formatRupiah(size.basePrice)}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Kartu Ringkasan Pesanan Custom */}
-            <div className="rounded-2xl bg-white p-5 text-[#1F2421] shadow-xl sm:p-6 lg:mt-7">
-              <div className="flex items-start justify-between gap-3 border-b border-[#EFECE4] pb-4">
-                <div>
-                  <p className="text-[10px] font-bold tracking-[0.14em] text-[#9A7B4F] uppercase">
-                    Ringkasan Pesanan Custom
-                  </p>
-                  <h3 className="mt-1 font-serif text-xl font-bold text-[#1F2421]">
-                    {activeFormat.shortLabel} ({portions} Porsi)
-                  </h3>
-                </div>
-                <span className="shrink-0 rounded-full bg-[#EBF3EE] px-3 py-1 text-[11px] font-semibold text-[#1F2421]">
-                  {spiceLevel}
-                </span>
-              </div>
-
-              <div className="mt-4">
-                <p className="text-[10px] font-bold tracking-[0.12em] text-[#666E68] uppercase">
-                  Lauk Pendamping Terpilih:
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {chosenDishObjects.length > 0 ? (
-                    chosenDishObjects.map((dish) => (
-                      <span
-                        key={dish.id}
-                        className="rounded-lg bg-[#F3EFE6] px-2.5 py-1 text-xs font-medium text-[#1F2421]"
-                      >
-                        {dish.name}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-xs italic text-[#666E68]">
-                      Belum ada lauk dipilih
+            <div className="tp-step-block">
+              <span className="tp-step-label">2. Pilih Jenis Nasi</span>
+              <div className="tp-opt-grid">
+                {RICE_OPTIONS.map((rice) => (
+                  <button
+                    key={rice.id}
+                    type="button"
+                    className={`tp-opt-btn ${selectedRice.id === rice.id ? "active" : ""}`}
+                    onClick={() => setSelectedRice(rice)}
+                  >
+                    <span className="tp-opt-title">{rice.label}</span>
+                    <span className="tp-opt-sub">
+                      {rice.extra > 0
+                        ? `+ ${formatRupiah(rice.extra)}`
+                        : "Termasuk paket"}
                     </span>
-                  )}
-                </div>
+                  </button>
+                ))}
               </div>
+            </div>
 
-              {topperText.trim() && (
-                <div className="mt-4 rounded-xl bg-[#F3EFE6] px-3.5 py-2.5 text-xs text-[#4E5650]">
-                  <strong className="text-[#1F2421]">
-                    Ucapan Topper Tumpeng:
-                  </strong>{" "}
-                  "{topperText.trim()}"
+            <div className="tp-step-block">
+              <span className="tp-step-label">3. Pilih Lauk Utama</span>
+              <div className="tp-opt-grid">
+                {MAIN_DISHES.map((main) => (
+                  <button
+                    key={main.id}
+                    type="button"
+                    className={`tp-opt-btn ${selectedMain.id === main.id ? "active" : ""}`}
+                    onClick={() => setSelectedMain(main)}
+                  >
+                    <span className="tp-opt-title">{main.label}</span>
+                    <span className="tp-opt-sub">
+                      {main.extra > 0
+                        ? `+ ${formatRupiah(main.extra)}`
+                        : "Termasuk paket"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="tp-step-block">
+              <span className="tp-step-label">
+                4. Pilih Lauk Pendamping (Gratis 3 pilihan, tambahan +Rp
+                25.000/item)
+              </span>
+              <div className="tp-side-grid">
+                {SIDE_DISHES.map((dish) => {
+                  const isChecked = selectedSides.includes(dish);
+                  return (
+                    <label
+                      key={dish}
+                      className={`tp-side-check ${isChecked ? "active" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={isChecked}
+                        onChange={() => toggleSideDish(dish)}
+                      />
+                      <span className="tp-check-box" aria-hidden="true">
+                        {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
+                      </span>
+                      <span>{dish}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="customTumpengNote" className="tp-step-label">
+                5. Tulisan Kartu Ucapan / Catatan Khusus (Opsional)
+              </label>
+              <input
+                id="customTumpengNote"
+                type="text"
+                value={customNote}
+                onChange={(e) => setCustomNote(e.target.value)}
+                placeholder="Contoh: Selamat Atas Peresmian Kantor Cabang Baru"
+                style={{
+                  width: "100%",
+                  padding: "0.68rem 0.9rem",
+                  borderRadius: "10px",
+                  border: "1px solid #dfd9ce",
+                  fontSize: "0.9rem",
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="tp-summary-card">
+            <div>
+              <h3
+                style={{
+                  fontFamily: "var(--font-serif)",
+                  fontSize: "1.2rem",
+                  fontWeight: 700,
+                  color: "#1f3324",
+                  margin: "0 0 0.85rem",
+                }}
+              >
+                Ringkasan Racikan Anda
+              </h3>
+
+              <div className="tp-summary-row">
+                <span>Ukuran</span>
+                <strong>{selectedSize.label}</strong>
+              </div>
+              <div className="tp-summary-row">
+                <span>Jenis Nasi</span>
+                <strong>{selectedRice.label}</strong>
+              </div>
+              <div className="tp-summary-row">
+                <span>Lauk Utama</span>
+                <strong>{selectedMain.label}</strong>
+              </div>
+              <div className="tp-summary-row">
+                <span>Pelengkap ({selectedSides.length} item)</span>
+                <strong style={{ textAlign: "right", maxWidth: "55%" }}>
+                  {selectedSides.length > 0 ? selectedSides.join(", ") : "-"}
+                </strong>
+              </div>
+              {extraSideCount > 0 && (
+                <div className="tp-summary-row">
+                  <span>Tambahan {extraSideCount} lauk</span>
+                  <strong>{formatRupiah(extraSideCost)}</strong>
                 </div>
               )}
-
-              <div className="mt-5 flex items-end justify-between border-t border-[#EFECE4] pt-4">
-                <div>
-                  <p className="text-xs text-[#666E68]">Total Harga Custom</p>
-                  <p className="font-serif text-2xl font-bold text-[#1F2421]">
-                    {formatRupiah(totalPrice)}
-                  </p>
+              {customNote.trim() && (
+                <div className="tp-summary-row">
+                  <span>Ucapan</span>
+                  <strong style={{ textAlign: "right", maxWidth: "60%" }}>
+                    "{customNote.trim()}"
+                  </strong>
                 </div>
-                <p className="text-xs font-medium text-[#666E68]">
-                  {formatRupiah(pricePerPortion)} / porsi
-                </p>
+              )}
+            </div>
+
+            <div style={{ marginTop: "1.5rem" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "baseline",
+                }}
+              >
+                <span style={{ color: "#5d685f", fontSize: "0.9rem" }}>
+                  Estimasi Total
+                </span>
+                <strong style={{ fontSize: "1.35rem", color: "#1f3324" }}>
+                  {formatRupiah(totalPrice)}
+                </strong>
               </div>
 
               <button
                 type="button"
-                onClick={handleAddCustom}
-                className="mt-5 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#24332A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1A251E] active:scale-[0.99]"
+                className={`tp-builder-cta ${!user ? "guest" : ""}`}
+                onClick={handleAddCustomOrder}
               >
-                <ShoppingCart className="h-4 w-4" />
-                <span>Masukkan Custom Tumpeng ke Keranjang</span>
+                {user ? "+ Tambah ke Keranjang" : "Login untuk Memesan"}
               </button>
-            </div>
-          </div>
-
-          {/* Kolom Kanan (Desktop) / Atas (Mobile): Panel Konfigurator */}
-          <div className="order-1 rounded-3xl bg-white p-5 text-[#1F2421] shadow-xl sm:p-7 lg:order-2 lg:col-span-7">
-            {/* Step 1 */}
-            <div>
-              <h3 className="font-serif text-base font-bold text-[#1F2421]">
-                1. Pilih Bentuk Sajian
-              </h3>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                {CUSTOM_FORMATS.map((fmt) => {
-                  const isSelected = fmt.id === formatId;
-                  const Icon = fmt.id === "tumpeng" ? Triangle : Package;
-                  return (
-                    <button
-                      key={fmt.id}
-                      type="button"
-                      onClick={() => setFormatId(fmt.id)}
-                      className={`min-h-[76px] rounded-2xl border p-4 text-left transition ${
-                        isSelected
-                          ? "border-[#24332A] bg-[#F4F2EC] ring-1 ring-[#24332A]"
-                          : "border-[#EAE5DC] bg-[#FAF9F6] hover:border-[#C5BEB0]"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-bold text-[#1F2421]">
-                          {fmt.label}
-                        </p>
-                        <Icon className="h-4 w-4 shrink-0 fill-[#9A815E] text-[#9A815E]" />
-                      </div>
-                      <p className="mt-1 text-xs leading-snug text-[#666E68]">
-                        {fmt.desc}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Step 2 */}
-            <div className="mt-6">
-              <div className="flex items-center justify-between">
-                <h3 className="font-serif text-base font-bold text-[#1F2421]">
-                  2. Atur Jumlah Porsi
-                </h3>
-                <span className="rounded-full bg-[#24332A] px-3 py-1 text-xs font-bold text-white">
-                  {portions} Porsi
-                </span>
-              </div>
-
-              <div className="mt-3">
-                <input
-                  type="range"
-                  min={5}
-                  max={50}
-                  step={5}
-                  value={portions}
-                  onChange={(e) => setPortions(Number(e.target.value))}
-                  className="tumpeng-slider w-full"
-                />
-                <div className="mt-2 flex justify-between text-[11px] font-medium text-[#666E68]">
-                  <span>5 Porsi</span>
-                  <span>15 Porsi</span>
-                  <span>30 Porsi</span>
-                  <span>50 Porsi</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Step 3 */}
-            <div className="mt-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-serif text-base font-bold text-[#1F2421]">
-                  3. Pilih Lauk Pendamping
-                </h3>
-                <span className="text-xs text-[#666E68]">
-                  Sudah termasuk Nasi & Lalapan
-                </span>
-              </div>
-
-              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                {CUSTOM_SIDE_DISHES.map((dish) => {
-                  const checked = selectedDishes.includes(dish.id);
-                  return (
-                    <button
-                      key={dish.id}
-                      type="button"
-                      onClick={() => toggleDish(dish.id)}
-                      className={`flex min-h-[48px] items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition active:scale-[0.99] ${
-                        checked
-                          ? "border-[#24332A]/40 bg-[#F9F7F2]"
-                          : "border-[#ECE7DD] bg-white hover:border-[#C5BEB0]"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
-                            checked
-                              ? "border-[#24332A] bg-[#24332A] text-white"
-                              : "border-[#C5BEB0] bg-white"
-                          }`}
-                        >
-                          {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                        </span>
-                        <span className="text-xs font-semibold text-[#1F2421]">
-                          {dish.name}
-                        </span>
-                      </div>
-                      <span className="shrink-0 text-[11px] font-medium text-[#9A7B4F]">
-                        {dish.priceLabel}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Custom Select Sambal & Input Topper */}
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <CustomSelect
-                label="Tingkat Kepedasan Sambal"
-                value={spiceLevel}
-                onChange={setSpiceLevel}
-                options={spiceOptions}
-              />
-
-              <div>
-                <label className="block text-xs font-semibold text-[#1F2421]">
-                  Ucapan Topper Tumpeng (Opsional)
-                </label>
-                <input
-                  type="text"
-                  value={topperText}
-                  onChange={(e) => setTopperText(e.target.value)}
-                  placeholder="Contoh: Selamat Ulang Tahun Ibu"
-                  className="mt-1.5 min-h-[46px] w-full rounded-xl border border-[#E5E0D5] bg-[#F9F7F2] px-3.5 py-2.5 text-base text-[#1F2421] placeholder:text-[#969D98] outline-none focus:border-[#24332A] focus:bg-white sm:text-sm"
-                />
-              </div>
             </div>
           </div>
         </div>
