@@ -217,6 +217,7 @@ export default function CartDrawer() {
   const {
     user,
     cart,
+    orders,
     cartTotal,
     isCartOpen,
     closeCart,
@@ -316,6 +317,7 @@ export default function CartDrawer() {
       bumpCalendarRefresh();
       clearCart();
       closeCart();
+      navigate("orders");
       showToast("Pesanan berhasil dibuat! Lanjutkan konfirmasi ke WhatsApp.");
     } catch (err) {
       const msg = err.message || "Gagal membuat pesanan. Coba lagi.";
@@ -390,6 +392,18 @@ export default function CartDrawer() {
                 >
                   Lihat Katalog Menu
                 </button>
+                {orders?.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeCart();
+                      navigate("orders");
+                    }}
+                    className="mt-2.5 rounded-full border border-[#24332A] bg-white px-5 py-2.5 text-xs font-semibold text-[#24332A] transition hover:bg-[#F2EFE7]"
+                  >
+                    Lihat Pesanan Saya ({orders.length})
+                  </button>
+                )}
               </div>
             ) : (
               <form
