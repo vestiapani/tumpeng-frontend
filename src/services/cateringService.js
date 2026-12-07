@@ -10,67 +10,88 @@ const USE_MOCK_AUTH = import.meta.env.VITE_USE_MOCK_AUTH === "true";
 const delay = (ms = 350) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const MENU_WEBP_LIST = [
-  "/images/menu/pilihan_01.webp",
-  "/images/menu/pilihan_02.webp",
-  "/images/menu/pilihan_03.webp",
-  "/images/menu/pilihan_04.webp",
-  "/images/menu/pilihan_05.webp",
-  "/images/menu/pilihan_06.webp",
-  "/images/menu/pilihan_07.webp",
-  "/images/menu/pilihan_08.webp",
-  "/images/menu/pilihan_09.webp",
-  "/images/menu/pilihan_10.webp",
+  "/images/menu/pilihan_01.webp", // Tumpeng Puding Buah
+  "/images/menu/pilihan_02.webp", // Tumpeng Kuning Tampi
+  "/images/menu/pilihan_03.webp", // Nasi Biryani
+  "/images/menu/pilihan_04.webp", // Dimsum Tampah
+  "/images/menu/pilihan_05.webp", // Tumpeng Kuning Besar
+  "/images/menu/pilihan_06.webp", // Batagor Tampah
+  "/images/menu/pilihan_07.webp", // Rujak Tampah
+  "/images/menu/pilihan_08.webp", // Mix Platter (Martabak & Batagor)
+  "/images/menu/pilihan_09.webp", // Martabak Tampah
+  "/images/menu/pilihan_10.webp", // Tampah Nasi & Lauk Lengkap
 ];
 
+/**
+ * Mapping foto per ID menu.
+ * Nanti kalau dapat foto baru dari PM, simpan di public/images/menu/
+ * lalu cukup ganti path di sebelah kanan ID menu yang bersangkutan.
+ */
 const MENU_IMAGE_FALLBACK_BY_ID = {
-  // 6 ID menu lama (yang saat ini masih ada di DB)
-  "tumpeng-kuning-mini": "/images/menu/pilihan_01.webp",
-  "tumpeng-kuning-15": "/images/menu/pilihan_02.webp",
-  "tumpeng-kuning-25": "/images/menu/pilihan_03.webp",
-  "nasi-kotak-ayam": "/images/menu/pilihan_04.webp",
-  "nasi-kotak-komplit": "/images/menu/pilihan_05.webp",
-  "paket-syukuran": "/images/menu/pilihan_06.webp",
+  // ===== TUMPENG KUNING (8 Menu) =====
+  "tumpeng-3-mika": "/images/menu/pilihan_02.webp", // Tumpeng 3 Porsi (Mika) [sementara: belum ada foto wadah mika]
+  "tumpeng-3-tampi": "/images/menu/pilihan_02.webp", // Tumpeng 3 Porsi (Tampi)
+  "tumpeng-5": "/images/menu/pilihan_02.webp", // Tumpeng 5 Porsi
+  "tumpeng-7": "/images/menu/pilihan_02.webp", // Tumpeng 7 Porsi
+  "tumpeng-8": "/images/menu/pilihan_05.webp", // Tumpeng 8 Porsi
+  "tumpeng-10": "/images/menu/pilihan_05.webp", // Tumpeng 10 Porsi
+  "tumpeng-15": "/images/menu/pilihan_05.webp", // Tumpeng 15 Porsi
+  "tumpeng-20": "/images/menu/pilihan_10.webp", // Tumpeng 20 Porsi
 
-  // 20 ID menu asli dari brosur
-  "tumpeng-3-mika": "/images/menu/pilihan_01.webp",
-  "tumpeng-3-tampi": "/images/menu/pilihan_01.webp",
-  "tumpeng-5": "/images/menu/pilihan_02.webp",
-  "tumpeng-7": "/images/menu/pilihan_02.webp",
-  "tumpeng-8": "/images/menu/pilihan_02.webp",
-  "tumpeng-10": "/images/menu/pilihan_03.webp",
-  "tumpeng-15": "/images/menu/pilihan_03.webp",
-  "tumpeng-20": "/images/menu/pilihan_03.webp",
-  "nasi-liwet-tampah": "/images/menu/pilihan_04.webp",
-  "nasi-biryani": "/images/menu/pilihan_05.webp",
-  "nasi-upah-upah": "/images/menu/pilihan_05.webp",
-  "tumpeng-puding-buah": "/images/menu/pilihan_06.webp",
-  "rujak-tampah": "/images/menu/pilihan_06.webp",
-  "batagor-tampah": "/images/menu/pilihan_07.webp",
-  "martabak-tampah": "/images/menu/pilihan_07.webp",
-  "dimsum-tampah": "/images/menu/pilihan_08.webp",
-  "mix-platter-martabak-batagor": "/images/menu/pilihan_08.webp",
-  "mix-platter-siomay-dimsum": "/images/menu/pilihan_08.webp",
-  "siomay-tampah": "/images/menu/pilihan_09.webp",
-  "kue-tampah": "/images/menu/pilihan_10.webp",
+  // ===== NASI SPESIAL (3 Menu) =====
+  "nasi-liwet-tampah": "/images/menu/pilihan_10.webp", // Nasi Liwet Tampah [sementara: minta foto nasi liwet ke PM]
+  "nasi-biryani": "/images/menu/pilihan_03.webp", // Nasi Biryani
+  "nasi-upah-upah": "/images/menu/pilihan_10.webp", // Nasi Upah Upah [sementara: minta foto nasi upah-upah ke PM]
+
+  // ===== PUDING & BUAH (2 Menu) =====
+  "tumpeng-puding-buah": "/images/menu/pilihan_01.webp", // Tumpeng Puding Buah
+  "rujak-tampah": "/images/menu/pilihan_07.webp", // Rujak Tampah
+
+  // ===== TAMPAH JAJANAN (7 Menu) =====
+  "batagor-tampah": "/images/menu/pilihan_06.webp", // Batagor Tampah
+  "martabak-tampah": "/images/menu/pilihan_09.webp", // Martabak Tampah
+  "dimsum-tampah": "/images/menu/pilihan_04.webp", // Dimsum Tampah
+  "mix-platter-martabak-batagor": "/images/menu/pilihan_08.webp", // Mix Platter (Martabak & Batagor)
+  "mix-platter-siomay-dimsum": "/images/menu/pilihan_04.webp", // Mix Platter (Siomay & Dimsum) [sementara: pakai foto dimsum]
+  "siomay-tampah": "/images/menu/pilihan_04.webp", // Siomay Tampah [sementara: minta foto siomay ke PM]
+  "kue-tampah": "/images/menu/pilihan_01.webp", // Kue Tampah [sementara: belum ada foto kue tampah di 01-10]
+
+  // ===== 6 ID MENU LAMA (selama DB BE belum di-update ke 20 menu) =====
+  "tumpeng-kuning-mini": "/images/menu/pilihan_02.webp",
+  "tumpeng-kuning-15": "/images/menu/pilihan_05.webp",
+  "tumpeng-kuning-25": "/images/menu/pilihan_10.webp",
+  "nasi-kotak-ayam": "/images/menu/pilihan_06.webp",
+  "nasi-kotak-komplit": "/images/menu/pilihan_03.webp",
+  "paket-syukuran": "/images/menu/pilihan_08.webp",
 };
 
 const MENU_IMAGE_FALLBACK_BY_CATEGORY = {
+  // Kategori lama
   "Tumpeng Kuning Spesial": "/images/menu/pilihan_02.webp",
-  "Nasi Kotak Catering": "/images/menu/pilihan_04.webp",
-  "Paket Syukuran": "/images/menu/pilihan_03.webp",
+  "Nasi Kotak Catering": "/images/menu/pilihan_03.webp",
+  "Paket Syukuran": "/images/menu/pilihan_05.webp",
+
+  // Kategori baru (20 menu brosur)
   "Tumpeng Kuning": "/images/menu/pilihan_02.webp",
-  "Nasi Spesial": "/images/menu/pilihan_04.webp",
-  "Puding & Buah": "/images/menu/pilihan_06.webp",
-  "Tampah Jajanan": "/images/menu/pilihan_08.webp",
+  "Nasi Spesial": "/images/menu/pilihan_03.webp",
+  "Puding & Buah": "/images/menu/pilihan_01.webp",
+  "Tampah Jajanan": "/images/menu/pilihan_06.webp",
 };
 
 function resolveMenuImage(menu, index) {
-  const url = typeof menu?.image_url === "string" ? menu.image_url.trim() : "";
-  const isPlaceholder = !url || url.includes("placehold.co");
-  if (!isPlaceholder) return url;
+  // 1. Prioritaskan mapping manual per ID agar gampang diatur sendiri dari FE
+  if (MENU_IMAGE_FALLBACK_BY_ID[menu?.id]) {
+    return MENU_IMAGE_FALLBACK_BY_ID[menu.id];
+  }
 
+  // 2. Jika tidak ada di mapping, gunakan image_url dari BE selama bukan placeholder
+  const url = typeof menu?.image_url === "string" ? menu.image_url.trim() : "";
+  if (url && !url.includes("placehold.co")) {
+    return url;
+  }
+
+  // 3. Fallback terakhir per kategori atau urutan gambar
   return (
-    MENU_IMAGE_FALLBACK_BY_ID[menu?.id] ||
     MENU_IMAGE_FALLBACK_BY_CATEGORY[menu?.category] ||
     MENU_WEBP_LIST[index % MENU_WEBP_LIST.length]
   );

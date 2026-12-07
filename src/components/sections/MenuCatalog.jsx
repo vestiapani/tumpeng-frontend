@@ -1,21 +1,37 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../context/AppContext";
-import { MENU_CATEGORIES } from "../../data/mockData";
 import { formatRupiah } from "../../utils/formatRupiah";
 import SkeletonCard from "../ui/SkeletonCard";
+
+const FALLBACK_IMG = "/images/menu/pilihan_02.webp";
 
 export default function MenuCatalog() {
   const { menus, menusLoading, user, addToCart } = useApp();
   const [selectedCategory, setSelectedCategory] = useState("Semua");
 
+  // Hanya tampilkan kategori yang benar-benar ada menunya di data API
   const categories = useMemo(() => {
-    const dbCategories = menus.map((m) => m.category).filter(Boolean);
-    return Array.from(new Set([...MENU_CATEGORIES, ...dbCategories]));
+    const dbCategories = (menus || [])
+      .map((m) => (typeof m.category === "string" ? m.category.trim() : ""))
+      .filter(Boolean);
+    return ["Semua", ...Array.from(new Set(dbCategories))];
   }, [menus]);
 
+  // Reset ke "Semua" jika kategori aktif tidak ada di daftar terbaru
+  useEffect(() => {
+    if (!categories.includes(selectedCategory)) {
+      setSelectedCategory("Semua");
+    }
+  }, [categories, selectedCategory]);
+
   const filteredPackages = useMemo(() => {
-    if (selectedCategory === "Semua") return menus;
-    return menus.filter((pkg) => pkg.category === selectedCategory);
+    const list = menus || [];
+    if (selectedCategory === "Semua") return list;
+    return list.filter(
+      (pkg) =>
+        (typeof pkg.category === "string" ? pkg.category.trim() : "") ===
+        selectedCategory,
+    );
   }, [menus, selectedCategory]);
 
   return (
@@ -91,19 +107,24 @@ export default function MenuCatalog() {
         }
         .tp-card-media {
           position: relative;
-          height: 196px;
-          background: #f2efe7;
+          height: 225px;
+          padding: 1rem;
+          background: #f5f2ea;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           overflow: hidden;
         }
         .tp-card-img {
           width: 100%;
           height: 100%;
-          object-fit: cover;
+          object-fit: contain;
           display: block;
+          filter: drop-shadow(0 10px 16px rgba(31, 51, 36, 0.14));
           transition: transform 0.35s ease;
         }
         .tp-menu-card:hover .tp-card-img {
-          transform: scale(1.04);
+          transform: scale(1.06);
         }
         .tp-card-body {
           padding: 1.25rem 1.35rem 1.35rem;
@@ -209,7 +230,7 @@ export default function MenuCatalog() {
         </div>
       </div>
 
-      {/* Filter Kategori */}
+      {/* Filter Kategori Dinamis dari Data API */}
       <div className="tp-filter-bar">
         {categories.map((cat) => (
           <button
@@ -259,10 +280,15 @@ export default function MenuCatalog() {
               <article key={item.id} className="tp-menu-card">
                 <div className="tp-card-media">
                   <img
-                    src={item.image_url}
+                    src={item.image_url || FALLBACK_IMG}
                     alt={item.name}
                     loading="lazy"
                     className="tp-card-img"
+                    onError={(e) => {
+                      if (e.currentTarget.dataset.fallbackApplied) return;
+                      e.currentTarget.dataset.fallbackApplied = "true";
+                      e.currentTarget.src = FALLBACK_IMG;
+                    }}
                   />
                 </div>
 
@@ -303,7 +329,7 @@ export default function MenuCatalog() {
                           portions: item.portions || 1,
                           portionsLabel: portionText,
                           price: Number(item.price) || 0,
-                          image_url: item.image_url,
+                          image_url: item.image_url || FALLBACK_IMG,
                           isCustom: false,
                         })
                       }
