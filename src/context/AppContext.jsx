@@ -48,12 +48,15 @@ function normalizeUser(rawUser) {
 
   return {
     ...rawUser,
+    id: rawUser.id ?? null,
     name: resolvedName,
     fullName: resolvedName,
+    full_name: resolvedName,
     wa: resolvedWa,
     whatsapp: resolvedWa,
     eventMoment: resolvedMoment,
     event_moment: resolvedMoment,
+    verified: Boolean(rawUser.email_verified ?? rawUser.verified ?? true),
   };
 }
 
@@ -66,11 +69,12 @@ export function AppProvider({ children }) {
       : "home";
   });
 
-  // 2. Autentikasi Pelanggan
+  // 2. Autentikasi Pelanggan (diverifikasi ulang lewat GET /api/auth/me saat load)
   const [user, setUserState] = useState(() => {
     const saved = readStorage("tp_user", null);
     return saved ? normalizeUser(saved) : null;
   });
+  const [authLoading, setAuthLoading] = useState(true);
 
   const setUser = useCallback((nextUser) => {
     if (typeof nextUser === "function") {
@@ -119,6 +123,47 @@ export function AppProvider({ children }) {
   const hideToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(null);
+  }, []);
+
+  // Cek sesi login aktif dari cookie HttpOnly (GET /api/auth/me)
+  useEffect(() => {
+    let active = true;
+    async function hydrateSession() {
+      try {
+        setAuthLoading(true);
+        const res = await cateringService.getMe();
+        if (!active) return;
+
+        if (res?.user) {
+          const cached = readStorage("tp_user", null);
+          const sameEmail =
+            cached?.email?.toLowerCase() === res.user.email?.toLowerCase();
+
+          setUserState(
+            normalizeUser({
+              ...res.user,
+              whatsapp: sameEmail ? cached.whatsapp || cached.wa || "" : "",
+              eventMoment: sameEmail
+                ? cached.eventMoment || "Syukuran"
+                : "Syukuran",
+            }),
+          );
+        }
+      } catch (err) {
+        if (!active) return;
+        // Jika 401/403 berarti sesi cookie tidak ada atau sudah kedaluwarsa
+        if (err?.status === 401 || err?.status === 403) {
+          setUserState(null);
+        }
+      } finally {
+        if (active) setAuthLoading(false);
+      }
+    }
+
+    hydrateSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Fetch awal Katalog Menu & Ulasan dari BE Live
@@ -327,11 +372,18 @@ export function AppProvider({ children }) {
     setIsReviewModalOpen(true);
   }, []);
 
-  const logout = useCallback(() => {
-    setUser(null);
-    setIsCartOpen(false);
-    showToast("Anda telah keluar dari akun.", "info");
-    navigate("home");
+  // Logout live ke BE (revoke session di Neon + hapus HttpOnly cookie)
+  const logout = useCallback(async () => {
+    try {
+      await cateringService.logoutCustomer();
+    } catch {
+      // Tetap bersihkan state FE meskipun request gagal
+    } finally {
+      setUser(null);
+      setIsCartOpen(false);
+      showToast("Anda telah keluar dari akun.", "info");
+      navigate("home");
+    }
   }, [setUser, showToast, navigate]);
 
   const cartCount = user
@@ -362,6 +414,7 @@ export function AppProvider({ children }) {
         // Auth & Alias
         user,
         setUser,
+        authLoading,
         currentUser: user,
         logout,
         logoutUser: logout,
@@ -404,7 +457,7 @@ export function AppProvider({ children }) {
         lastOrder: resolvedLastOrder,
         setLastOrder: setSuccessOrder,
 
-        // Modal Review & Toast (alias lengkap untuk ReviewModal & OrdersPage)
+        // Modal Review & Toast
         isReviewModalOpen,
         setIsReviewModalOpen,
         isReviewOpen: isReviewModalOpen,

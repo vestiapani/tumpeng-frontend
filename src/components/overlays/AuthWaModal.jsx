@@ -8,9 +8,12 @@ import {
   KeyRound,
   ArrowRight,
   Loader2,
+  CheckCircle2,
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { cateringService } from "../../services/cateringService";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AuthWaModal() {
   const { isAuthOpen, setIsAuthOpen, setUser, showToast } = useApp();
@@ -22,10 +25,13 @@ export default function AuthWaModal() {
   const [whatsapp, setWhatsapp] = useState("");
   const [eventMoment, setEventMoment] = useState("");
 
-  // Simulasi OTP dummy untuk tab Daftar
+  // State real OTP via BE
   const [otpInput, setOtpInput] = useState("");
-  const [generatedOtp, setGeneratedOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState("");
   const [shakeKey, setShakeKey] = useState(0);
@@ -44,83 +50,177 @@ export default function AuthWaModal() {
     setShakeKey((k) => k + 1);
   };
 
+  const resetOtpState = () => {
+    setOtpInput("");
+    setOtpSent(false);
+    setEmailVerified(false);
+    setOtpCooldown(0);
+  };
+
   const resetAndClose = () => {
     setIsAuthOpen(false);
     setErrorMsg("");
     setPassword("");
-    setOtpInput("");
-    setGeneratedOtp("");
-    setOtpCooldown(0);
+    resetOtpState();
   };
 
-  const handleRequestOtp = () => {
+  // Langkah 1 Register: Kirim OTP ke email lewat BE
+  const handleRequestOtp = async () => {
     const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
       return triggerError(
         "Isi alamat email yang valid dulu sebelum meminta OTP.",
       );
     }
-    // shortcut: OTP dibuat di client untuk simulasi live demo sebelum SMTP BE aktif
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    setGeneratedOtp(code);
-    setOtpCooldown(30);
+
     setErrorMsg("");
-    showToast(`Kode OTP simulasi dikirim ke ${cleanEmail}: ${code}`, "info");
+    try {
+      setSendingOtp(true);
+      const res = await cateringService.requestOtp(cleanEmail);
+      setOtpSent(true);
+      setEmailVerified(false);
+      setOtpCooldown(60); // Sesuai rate-limit 60 detik di BE
+      showToast(
+        res?.message || "Kode OTP berhasil dikirim. Cek inbox/spam email Anda.",
+        "info",
+      );
+    } catch (err) {
+      triggerError(err.message);
+      showToast(err.message, "error");
+    } finally {
+      setSendingOtp(false);
+    }
   };
 
+  // Langkah 2 Register: Verifikasi 6 digit OTP ke BE
+  const handleVerifyOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanOtp = otpInput.trim();
+
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+      return triggerError("Alamat email tidak valid.");
+    }
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      return triggerError("Kode OTP harus terdiri dari 6 digit angka.");
+    }
+
+    setErrorMsg("");
+    try {
+      setVerifyingOtp(true);
+      const res = await cateringService.verifyOtp({
+        email: cleanEmail,
+        otp: cleanOtp,
+      });
+      setEmailVerified(true);
+      showToast(
+        res?.message || "Email terverifikasi! Lanjutkan buat akun.",
+        "success",
+      );
+    } catch (err) {
+      triggerError(err.message);
+      showToast(err.message, "error");
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
+  // Submit Login atau Langkah 3 Register (+ auto-login agar cookie session langsung aktif)
   const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
 
-    if (mode === "register" && !fullName.trim()) {
-      return triggerError("Nama lengkap wajib diisi.");
-    }
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
       return triggerError("Masukkan alamat email yang valid.");
     }
-    if (password.length < 6) {
-      return triggerError("Kata sandi minimal 6 karakter.");
-    }
-    if (mode === "register") {
-      if (!generatedOtp) {
-        return triggerError('Klik tombol "Minta OTP" terlebih dahulu.');
+
+    if (mode === "login") {
+      if (!password) {
+        return triggerError("Kata sandi wajib diisi.");
       }
-      if (otpInput.trim() !== generatedOtp) {
-        return triggerError(
-          "Kode OTP tidak sesuai. Periksa kode simulasi Anda.",
+
+      setErrorMsg("");
+      try {
+        setSubmitting(true);
+        const res = await cateringService.loginCustomer({
+          email: cleanEmail,
+          password,
+        });
+        const loggedUser = res?.user || {};
+
+        setUser({
+          id: loggedUser.id,
+          fullName: loggedUser.full_name || cleanEmail.split("@")[0],
+          email: loggedUser.email || cleanEmail,
+          email_verified: loggedUser.email_verified ?? true,
+        });
+
+        showToast(
+          `Selamat datang kembali, ${loggedUser.full_name || "Pelanggan"}!`,
         );
+        resetAndClose();
+      } catch (err) {
+        triggerError(err.message);
+        showToast(err.message, "error");
+      } finally {
+        setSubmitting(false);
       }
+      return;
+    }
+
+    // Validasi mode Register (selaras dengan authController.js)
+    const cleanName = fullName.trim();
+    if (cleanName.length < 2 || cleanName.length > 150) {
+      return triggerError("Nama lengkap harus terdiri dari 2–150 karakter.");
+    }
+    if (!emailVerified) {
+      return triggerError(
+        "Silakan minta dan verifikasi kode OTP email terlebih dahulu.",
+      );
+    }
+    if (password.length < 8 || password.length > 72) {
+      return triggerError("Kata sandi harus terdiri dari 8–72 karakter.");
     }
 
     setErrorMsg("");
     try {
       setSubmitting(true);
-      const res =
-        mode === "login"
-          ? await cateringService.loginCustomer({ email: cleanEmail, password })
-          : await cateringService.registerCustomer({
-              full_name: fullName.trim(),
-              email: cleanEmail,
-              password,
-              whatsapp: whatsapp.trim(),
-              event_moment: eventMoment.trim(),
-              otp: otpInput.trim(),
-            });
-
-      setUser({
-        fullName: res.full_name || fullName.trim(),
-        email: res.email || cleanEmail,
-        whatsapp: res.whatsapp || whatsapp.trim(),
-        eventMoment: res.event_moment || eventMoment.trim() || "Syukuran",
-        verified: true,
+      const regRes = await cateringService.registerCustomer({
+        full_name: cleanName,
+        email: cleanEmail,
+        password,
       });
 
-      showToast(
-        mode === "login"
-          ? `Selamat datang kembali, ${res.full_name}!`
-          : `Akun ${res.full_name} berhasil didaftarkan!`,
-      );
-      resetAndClose();
+      // BE /register tidak mengeset cookie; langsung panggil /login agar sesi HttpOnly aktif
+      try {
+        const loginRes = await cateringService.loginCustomer({
+          email: cleanEmail,
+          password,
+        });
+        const loggedUser = loginRes?.user || regRes?.user || {};
+
+        setUser({
+          id: loggedUser.id,
+          fullName: loggedUser.full_name || cleanName,
+          email: loggedUser.email || cleanEmail,
+          whatsapp: whatsapp.trim(),
+          eventMoment: eventMoment.trim() || "Syukuran",
+          email_verified: loggedUser.email_verified ?? true,
+        });
+
+        showToast(
+          `Akun ${loggedUser.full_name || cleanName} berhasil dibuat & masuk!`,
+        );
+        resetAndClose();
+      } catch {
+        // Fallback jika register sukses tapi auto-login terkendala
+        showToast(
+          "Registrasi berhasil! Silakan masuk dengan akun Anda.",
+          "info",
+        );
+        setMode("login");
+        setPassword("");
+        resetOtpState();
+      }
     } catch (err) {
       triggerError(err.message);
       showToast(err.message, "error");
@@ -218,7 +318,7 @@ export default function AuthWaModal() {
                 >
                   Daftar terlebih dahulu
                 </button>{" "}
-                sebelum masuk.
+                dengan verifikasi OTP email.
               </div>
             )}
 
@@ -234,7 +334,7 @@ export default function AuthWaModal() {
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Contoh: Arya Pratama"
+                      placeholder="Contoh: Budi Siregar"
                       className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-3.5 pl-10 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
                     />
                   </div>
@@ -242,20 +342,110 @@ export default function AuthWaModal() {
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-[#1F2421]">
-                  Alamat Email *
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-[#1F2421]">
+                    Alamat Email *
+                  </label>
+                  {mode === "register" && emailVerified && (
+                    <button
+                      type="button"
+                      onClick={resetOtpState}
+                      className="text-[11px] font-semibold text-[#8D7B5A] underline"
+                    >
+                      Ganti Email
+                    </button>
+                  )}
+                </div>
                 <div className="relative mt-1.5">
                   <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#8D948F]" />
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={mode === "register" && emailVerified}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (mode === "register" && (otpSent || emailVerified)) {
+                        resetOtpState();
+                      }
+                    }}
                     placeholder="nama@email.com"
-                    className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-3.5 pl-10 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
+                    className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-3.5 pl-10 text-base text-[#1F2421] outline-none focus:border-[#24332A] disabled:bg-[#F5F2EB] disabled:text-[#666E68] sm:text-sm"
                   />
                 </div>
               </div>
+
+              {/* Blok Real OTP untuk Tab Daftar */}
+              {mode === "register" && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#1F2421]">
+                    Verifikasi OTP Email *
+                  </label>
+
+                  {emailVerified ? (
+                    <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#B8DFC2] bg-[#E7F4EA] px-3.5 py-2.5 text-xs font-semibold text-[#1F6B34]">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>
+                        Email terverifikasi. Lengkapi kata sandi di bawah untuk
+                        daftar.
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mt-1.5 flex gap-2">
+                        <div className="relative min-w-0 flex-1">
+                          <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8D948F]" />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={otpInput}
+                            onChange={(e) =>
+                              setOtpInput(
+                                e.target.value.replace(/\D/g, "").slice(0, 6),
+                              )
+                            }
+                            placeholder="6 digit OTP dari email"
+                            className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-2 pl-9 font-mono text-base tracking-[0.12em] text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={sendingOtp || otpCooldown > 0}
+                          onClick={handleRequestOtp}
+                          className="min-h-[44px] shrink-0 rounded-xl border border-[#24332A] bg-[#F9F7F2] px-3 text-xs font-semibold text-[#24332A] transition hover:bg-[#24332A] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {sendingOtp ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : otpCooldown > 0 ? (
+                            `Kirim (${otpCooldown}d)`
+                          ) : otpSent ? (
+                            "Kirim Ulang"
+                          ) : (
+                            "Kirim OTP"
+                          )}
+                        </button>
+                      </div>
+
+                      {otpSent && (
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <p className="text-[11px] text-[#666E68]">
+                            Cek inbox/spam email Anda (berlaku 5 menit).
+                          </p>
+                          <button
+                            type="button"
+                            disabled={verifyingOtp || otpInput.length !== 6}
+                            onClick={handleVerifyOtp}
+                            className="shrink-0 rounded-full bg-[#158059] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#106948] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {verifyingOtp ? "Memeriksa..." : "Verifikasi OTP"}
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-[#1F2421]">
@@ -267,84 +457,43 @@ export default function AuthWaModal() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
+                    placeholder={
+                      mode === "register"
+                        ? "Minimal 8 karakter"
+                        : "Masukkan kata sandi"
+                    }
                     className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-3.5 pl-10 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
                   />
                 </div>
               </div>
 
               {mode === "register" && (
-                <>
-                  {/* Request & Input OTP Dummy */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-[#1F2421]">
-                      Kode Verifikasi OTP Email *
+                      No. HP / WA (Opsional)
                     </label>
-                    <div className="mt-1.5 flex gap-2">
-                      <div className="relative min-w-0 flex-1">
-                        <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8D948F]" />
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={otpInput}
-                          onChange={(e) =>
-                            setOtpInput(
-                              e.target.value.replace(/\D/g, "").slice(0, 6),
-                            )
-                          }
-                          placeholder="6 digit OTP"
-                          className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-2 pl-9 font-mono text-base tracking-[0.12em] text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        disabled={otpCooldown > 0}
-                        onClick={handleRequestOtp}
-                        className="min-h-[44px] shrink-0 rounded-xl border border-[#24332A] bg-[#F9F7F2] px-3 text-xs font-semibold text-[#24332A] transition hover:bg-[#24332A] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {otpCooldown > 0
-                          ? `Kirim (${otpCooldown}d)`
-                          : "Minta OTP"}
-                      </button>
-                    </div>
-                    {generatedOtp && (
-                      <p className="mt-1.5 text-[11px] text-[#666E68]">
-                        Simulasi OTP Anda:{" "}
-                        <strong className="font-mono text-[#158059]">
-                          {generatedOtp}
-                        </strong>
-                      </p>
-                    )}
+                    <input
+                      type="tel"
+                      value={whatsapp}
+                      onChange={(e) => setWhatsapp(e.target.value)}
+                      placeholder="081234567890"
+                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] px-3 py-2 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-xs"
+                    />
                   </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-semibold text-[#1F2421]">
-                        No. HP / WA (Opsional)
-                      </label>
-                      <input
-                        type="tel"
-                        value={whatsapp}
-                        onChange={(e) => setWhatsapp(e.target.value)}
-                        placeholder="081234567890"
-                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] px-3 py-2 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-[#1F2421]">
-                        Momen Acara (Opsional)
-                      </label>
-                      <input
-                        type="text"
-                        value={eventMoment}
-                        onChange={(e) => setEventMoment(e.target.value)}
-                        placeholder="Wisuda, Syukuran"
-                        className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] px-3 py-2 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-xs"
-                      />
-                    </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1F2421]">
+                      Momen Acara (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={eventMoment}
+                      onChange={(e) => setEventMoment(e.target.value)}
+                      placeholder="Wisuda, Syukuran"
+                      className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E0D5] px-3 py-2 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-xs"
+                    />
                   </div>
-                </>
+                </div>
               )}
 
               {errorMsg && (
@@ -353,8 +502,8 @@ export default function AuthWaModal() {
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#24332A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1A251E] disabled:opacity-60"
+                disabled={submitting || (mode === "register" && !emailVerified)}
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#24332A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1A251E] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

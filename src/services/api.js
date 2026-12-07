@@ -1,11 +1,13 @@
 import axios from "axios";
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api",
+  // Default ke "/api" agar request lewat reverse proxy vercel.json (prod) & Vite proxy (lokal)
+  baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 10000,
+  timeout: 15000,
 });
 
 api.interceptors.response.use(
@@ -15,6 +17,8 @@ api.interceptors.response.use(
       error?.response?.data?.message ||
       error.message ||
       "Terjadi kesalahan koneksi ke server.";
-    return Promise.reject(new Error(message));
+    const err = new Error(message);
+    err.status = error?.response?.status;
+    return Promise.reject(err);
   },
 );

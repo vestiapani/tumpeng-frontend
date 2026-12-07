@@ -1,19 +1,12 @@
 import { motion } from "framer-motion";
-import { Award, ArrowRight, SlidersHorizontal } from "lucide-react";
+import { Award, ArrowRight } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { formatRupiah } from "../../utils/formatRupiah";
+import { buildWaConsultUrl } from "../../utils/whatsappHelper";
+import { WhatsAppIcon } from "../ui/Icons";
 
 export default function Hero() {
   const { navigate } = useApp();
-
-  const handleGoCustom = () => {
-    navigate("menu");
-    setTimeout(() => {
-      document
-        .getElementById("custom-tumpeng")
-        ?.scrollIntoView({ behavior: "smooth" });
-    }, 120);
-  };
 
   return (
     <section
@@ -41,9 +34,9 @@ export default function Hero() {
             <strong className="font-semibold text-[#1F2421]">
               Ibu Sri Rahayu
             </strong>
-            . Pesan nasi tumpeng dan nasi kotak catering secara praktis—atur
-            kombinasi lauk sendiri, cek kapasitas dapur secara langsung, dan
-            terhubung otomatis ke WhatsApp kami.
+            . Pesan nasi tumpeng, nasi liwet, hingga aneka tampah jajanan secara
+            praktis—cek kapasitas dapur secara langsung, dan konsultasikan
+            pesanan khusus lewat WhatsApp kami.
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -56,14 +49,17 @@ export default function Hero() {
               <ArrowRight className="h-4 w-4" />
             </button>
 
-            <button
-              type="button"
-              onClick={handleGoCustom}
-              className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[#24332A]/70 bg-transparent px-6 py-3 text-sm font-semibold text-[#1F2421] transition hover:-translate-y-0.5 hover:border-[#24332A] hover:bg-white"
+            <a
+              href={buildWaConsultUrl(
+                "Halo Admin Tumpeng Pasid, saya ingin konsultasi pesanan tumpeng & tampah.",
+              )}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full border border-[#24332A]/70 bg-transparent px-6 py-3 text-sm font-semibold text-[#1F2421] transition hover:-translate-y-0.5 hover:border-[#24332A] hover:bg-white"
             >
-              <SlidersHorizontal className="h-4 w-4" />
-              <span>Rancang Custom Tumpeng</span>
-            </button>
+              <WhatsAppIcon className="h-4 w-4 text-[#158059]" />
+              <span>Konsultasi via WhatsApp</span>
+            </a>
           </div>
 
           <div className="mt-9 grid max-w-md grid-cols-3 gap-4">
@@ -103,8 +99,8 @@ export default function Hero() {
           <div className="relative overflow-hidden rounded-[26px] bg-white p-1.5 shadow-xl ring-1 ring-black/5">
             <div className="relative overflow-hidden rounded-[20px]">
               <img
-                src="https://images.unsplash.com/photo-1707999251954-2a4abc6e1f35?q=80&w=1580&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
-                alt="Tumpeng Kuning Komplit 10 Porsi"
+                src="/images/menu/pilihan_03.webp"
+                alt="Tumpeng 10 Porsi Tumpeng Pasid"
                 className="h-[300px] w-full object-cover sm:h-[400px]"
               />
 
@@ -115,7 +111,7 @@ export default function Hero() {
                       Menu Andalan Dapur
                     </p>
                     <p className="mt-0.5 truncate font-serif text-sm font-bold text-[#1F2421] sm:text-lg">
-                      Tumpeng Kuning Komplit 10 Porsi
+                      Tumpeng Kuning 10 Porsi
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
@@ -123,7 +119,7 @@ export default function Hero() {
                       Harga Paket
                     </p>
                     <p className="font-serif text-sm font-bold text-[#24332A] sm:text-lg">
-                      {formatRupiah(325000)}
+                      {formatRupiah(390000)}
                     </p>
                   </div>
                 </div>
