@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
@@ -37,6 +37,9 @@ export default function AuthWaModal() {
   const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
+  // Guard agar kode 6 digit yang sama tidak dikirim berulang kali (batas BE maks 5 percobaan)
+  const lastCheckedOtpRef = useRef("");
+
   useEffect(() => {
     if (otpCooldown <= 0) return;
     const timer = setInterval(() => {
@@ -55,6 +58,7 @@ export default function AuthWaModal() {
     setOtpSent(false);
     setEmailVerified(false);
     setOtpCooldown(0);
+    lastCheckedOtpRef.current = "";
   };
 
   const resetAndClose = () => {
@@ -63,6 +67,55 @@ export default function AuthWaModal() {
     setPassword("");
     resetOtpState();
   };
+
+  // Auto-verifikasi begitu 6 digit OTP selesai diketik / di-paste
+  useEffect(() => {
+    if (mode !== "register" || !otpSent || emailVerified) return;
+
+    const cleanOtp = otpInput.trim();
+    if (cleanOtp.length < 6) {
+      lastCheckedOtpRef.current = "";
+      return;
+    }
+
+    if (!/^\d{6}$/.test(cleanOtp) || lastCheckedOtpRef.current === cleanOtp) {
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(cleanEmail)) return;
+
+    let active = true;
+    lastCheckedOtpRef.current = cleanOtp;
+
+    async function autoVerify() {
+      setErrorMsg("");
+      try {
+        setVerifyingOtp(true);
+        const res = await cateringService.verifyOtp({
+          email: cleanEmail,
+          otp: cleanOtp,
+        });
+        if (!active) return;
+        setEmailVerified(true);
+        showToast(
+          res?.message || "Email terverifikasi! Lanjutkan buat akun.",
+          "success",
+        );
+      } catch (err) {
+        if (!active) return;
+        triggerError(err.message);
+        showToast(err.message, "error");
+      } finally {
+        if (active) setVerifyingOtp(false);
+      }
+    }
+
+    autoVerify();
+    return () => {
+      active = false;
+    };
+  }, [mode, otpSent, emailVerified, otpInput, email, showToast]);
 
   // Langkah 1 Register: Kirim OTP ke email lewat BE
   const handleRequestOtp = async () => {
@@ -77,6 +130,8 @@ export default function AuthWaModal() {
     try {
       setSendingOtp(true);
       const res = await cateringService.requestOtp(cleanEmail);
+      setOtpInput("");
+      lastCheckedOtpRef.current = "";
       setOtpSent(true);
       setEmailVerified(false);
       setOtpCooldown(60); // Sesuai rate-limit 60 detik di BE
@@ -89,38 +144,6 @@ export default function AuthWaModal() {
       showToast(err.message, "error");
     } finally {
       setSendingOtp(false);
-    }
-  };
-
-  // Langkah 2 Register: Verifikasi 6 digit OTP ke BE
-  const handleVerifyOtp = async () => {
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanOtp = otpInput.trim();
-
-    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
-      return triggerError("Alamat email tidak valid.");
-    }
-    if (!/^\d{6}$/.test(cleanOtp)) {
-      return triggerError("Kode OTP harus terdiri dari 6 digit angka.");
-    }
-
-    setErrorMsg("");
-    try {
-      setVerifyingOtp(true);
-      const res = await cateringService.verifyOtp({
-        email: cleanEmail,
-        otp: cleanOtp,
-      });
-      setEmailVerified(true);
-      showToast(
-        res?.message || "Email terverifikasi! Lanjutkan buat akun.",
-        "success",
-      );
-    } catch (err) {
-      triggerError(err.message);
-      showToast(err.message, "error");
-    } finally {
-      setVerifyingOtp(false);
     }
   };
 
@@ -174,7 +197,7 @@ export default function AuthWaModal() {
     }
     if (!emailVerified) {
       return triggerError(
-        "Silakan minta dan verifikasi kode OTP email terlebih dahulu.",
+        "Silakan minta dan masukkan 6 digit kode OTP email terlebih dahulu.",
       );
     }
     if (password.length < 8 || password.length > 72) {
@@ -212,7 +235,6 @@ export default function AuthWaModal() {
         );
         resetAndClose();
       } catch {
-        // Fallback jika register sukses tapi auto-login terkendala
         showToast(
           "Registrasi berhasil! Silakan masuk dengan akun Anda.",
           "info",
@@ -334,7 +356,7 @@ export default function AuthWaModal() {
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Contoh: Budi Siregar"
+                      placeholder="Contoh: Arya Pratama"
                       className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-3.5 pl-10 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
                     />
                   </div>
@@ -374,7 +396,7 @@ export default function AuthWaModal() {
                 </div>
               </div>
 
-              {/* Blok Real OTP untuk Tab Daftar */}
+              {/* Blok Real OTP (Otomatis verifikasi saat 6 digit terisi) */}
               {mode === "register" && (
                 <div>
                   <label className="block text-xs font-semibold text-[#1F2421]">
@@ -398,15 +420,21 @@ export default function AuthWaModal() {
                             type="text"
                             inputMode="numeric"
                             maxLength={6}
+                            disabled={verifyingOtp}
                             value={otpInput}
-                            onChange={(e) =>
-                              setOtpInput(
-                                e.target.value.replace(/\D/g, "").slice(0, 6),
-                              )
-                            }
+                            onChange={(e) => {
+                              const digits = e.target.value
+                                .replace(/\D/g, "")
+                                .slice(0, 6);
+                              setOtpInput(digits);
+                              if (errorMsg) setErrorMsg("");
+                            }}
                             placeholder="6 digit OTP dari email"
-                            className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-2 pl-9 font-mono text-base tracking-[0.12em] text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
+                            className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-8 pl-9 font-mono text-base tracking-[0.12em] text-[#1F2421] outline-none focus:border-[#24332A] disabled:bg-[#F5F2EB] sm:text-sm"
                           />
+                          {verifyingOtp && (
+                            <Loader2 className="absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 animate-spin text-[#158059]" />
+                          )}
                         </div>
 
                         <button
@@ -428,19 +456,11 @@ export default function AuthWaModal() {
                       </div>
 
                       {otpSent && (
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <p className="text-[11px] text-[#666E68]">
-                            Cek inbox/spam email Anda (berlaku 5 menit).
-                          </p>
-                          <button
-                            type="button"
-                            disabled={verifyingOtp || otpInput.length !== 6}
-                            onClick={handleVerifyOtp}
-                            className="shrink-0 rounded-full bg-[#158059] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#106948] disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {verifyingOtp ? "Memeriksa..." : "Verifikasi OTP"}
-                          </button>
-                        </div>
+                        <p className="mt-1.5 text-[11px] text-[#666E68]">
+                          {verifyingOtp
+                            ? "Sedang memverifikasi kode OTP..."
+                            : "Cek inbox/spam email Anda. OTP akan terverifikasi otomatis saat 6 digit terisi (berlaku 5 menit)."}
+                        </p>
                       )}
                     </>
                   )}
@@ -502,7 +522,11 @@ export default function AuthWaModal() {
 
               <button
                 type="submit"
-                disabled={submitting || (mode === "register" && !emailVerified)}
+                disabled={
+                  submitting ||
+                  verifyingOtp ||
+                  (mode === "register" && !emailVerified)
+                }
                 className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#24332A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1A251E] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
