@@ -9,6 +9,26 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 const USE_MOCK_AUTH = import.meta.env.VITE_USE_MOCK_AUTH === "true";
 const delay = (ms = 350) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function sanitizeEmail(rawEmail) {
+  const clean = String(rawEmail || "")
+    .trim()
+    .toLowerCase();
+  if (!clean || clean.length > 254 || !EMAIL_REGEX.test(clean)) {
+    throw new Error("Format alamat email tidak valid.");
+  }
+  return clean;
+}
+
+function validatePasswordInput(rawPassword) {
+  const pwd = String(rawPassword ?? "");
+  if (!pwd || pwd.length > 128) {
+    throw new Error("Kata sandi tidak valid.");
+  }
+  return pwd;
+}
+
 const MENU_WEBP_LIST = [
   "/images/menu/pilihan_01.webp", // Tumpeng Puding Buah
   "/images/menu/pilihan_02.webp", // Tumpeng Kuning Tampi
@@ -79,15 +99,15 @@ const MENU_IMAGE_FALLBACK_BY_CATEGORY = {
 };
 
 function resolveMenuImage(menu, index) {
-  // 1. Prioritaskan mapping manual per ID agar gampang diatur sendiri dari FE
-  if (MENU_IMAGE_FALLBACK_BY_ID[menu?.id]) {
-    return MENU_IMAGE_FALLBACK_BY_ID[menu.id];
+  // 1. Prioritaskan image_url asli dari BE / editan Admin (selama bukan kosong atau placeholder)
+  const url = typeof menu?.image_url === "string" ? menu.image_url.trim() : "";
+  if (url && !url.includes("placehold.co") && !url.includes("example.com")) {
+    return url;
   }
 
-  // 2. Jika tidak ada di mapping, gunakan image_url dari BE selama bukan placeholder
-  const url = typeof menu?.image_url === "string" ? menu.image_url.trim() : "";
-  if (url && !url.includes("placehold.co")) {
-    return url;
+  // 2. Jika di DB masih placeholder/kosong, pakai mapping lokal 10 foto
+  if (MENU_IMAGE_FALLBACK_BY_ID[menu?.id]) {
+    return MENU_IMAGE_FALLBACK_BY_ID[menu.id];
   }
 
   // 3. Fallback terakhir per kategori atau urutan gambar
@@ -127,75 +147,79 @@ export const cateringService = {
 
   // ===== AUTH (6 ENDPOINT LIVE) =====
   async requestOtp(email) {
+    const cleanEmail = sanitizeEmail(email);
     if (USE_MOCK || USE_MOCK_AUTH) {
       await delay(350);
       return { message: "Kode OTP simulasi dikirim." };
     }
-    const { data } = await api.post("/auth/request-otp", { email });
+    const { data } = await api.post("/auth/request-otp", { email: cleanEmail });
     return data;
   },
 
   async verifyOtp({ email, otp }) {
+    const cleanEmail = sanitizeEmail(email);
+    const cleanOtp = String(otp || "")
+      .replace(/\D/g, "")
+      .slice(0, 6);
     if (USE_MOCK || USE_MOCK_AUTH) {
       await delay(350);
       return { message: "Email berhasil diverifikasi." };
     }
-    const { data } = await api.post("/auth/verify-otp", { email, otp });
+    const { data } = await api.post("/auth/verify-otp", {
+      email: cleanEmail,
+      otp: cleanOtp,
+    });
     return data;
   },
 
   async registerCustomer({ full_name, email, password }) {
+    const cleanEmail = sanitizeEmail(email);
+    const cleanPassword = validatePasswordInput(password);
+    const cleanName = String(full_name || "")
+      .trim()
+      .slice(0, 100);
+    if (!cleanName) throw new Error("Nama lengkap wajib diisi.");
+
     if (USE_MOCK || USE_MOCK_AUTH) {
       await delay(400);
       return {
         message: "Registrasi berhasil.",
         user: {
           id: Date.now(),
-          full_name,
-          email,
+          full_name: cleanName,
+          email: cleanEmail,
           email_verified: true,
         },
       };
     }
     const { data } = await api.post("/auth/register", {
-      full_name,
-      email,
-      password,
+      full_name: cleanName,
+      email: cleanEmail,
+      password: cleanPassword,
     });
     return data;
   },
 
   async loginCustomer({ email, password }) {
+    const cleanEmail = sanitizeEmail(email);
+    const cleanPassword = validatePasswordInput(password);
+
     if (USE_MOCK || USE_MOCK_AUTH) {
       await delay(350);
       return {
         message: "Login berhasil.",
         user: {
           id: 1,
-          full_name: email.split("@")[0],
-          email,
+          full_name: cleanEmail.split("@")[0],
+          email: cleanEmail,
           email_verified: true,
         },
       };
     }
-    const { data } = await api.post("/auth/login", { email, password });
-    return data;
-  },
-
-  async getMe() {
-    if (USE_MOCK || USE_MOCK_AUTH) {
-      return null;
-    }
-    const { data } = await api.get("/auth/me");
-    return data;
-  },
-
-  async logoutCustomer() {
-    if (USE_MOCK || USE_MOCK_AUTH) {
-      await delay(200);
-      return { message: "Logout berhasil." };
-    }
-    const { data } = await api.post("/auth/logout");
+    const { data } = await api.post("/auth/login", {
+      email: cleanEmail,
+      password: cleanPassword,
+    });
     return data;
   },
 

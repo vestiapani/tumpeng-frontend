@@ -61,7 +61,14 @@ export default function AvailabilityCal() {
           viewMonth,
         );
         if (!active) return;
-        setSlots(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.days)
+            ? data.days
+            : Array.isArray(data?.slots)
+              ? data.slots
+              : [];
+        setSlots(list);
       } catch (err) {
         if (active) {
           showToast(err.message || "Gagal memuat kuota kalender.", "error");
@@ -78,7 +85,9 @@ export default function AvailabilityCal() {
 
   const slotMap = useMemo(() => {
     const map = new Map();
-    slots.forEach((s) => map.set(s.date, s));
+    slots.forEach((s) => {
+      if (s?.date) map.set(String(s.date).slice(0, 10), s);
+    });
     return map;
   }, [slots]);
 
@@ -101,10 +110,19 @@ export default function AvailabilityCal() {
       if (dateStr < minH2Str) {
         code = "min_h2";
         selectable = false;
-      } else if (apiSlot?.status === "full") {
+      } else if (
+        apiSlot?.is_locked ||
+        apiSlot?.status === "full" ||
+        (typeof apiSlot?.remaining_slots === "number" &&
+          apiSlot.remaining_slots <= 0)
+      ) {
         code = "full";
         selectable = false;
-      } else if (apiSlot?.status === "limited") {
+      } else if (
+        apiSlot?.status === "limited" ||
+        (typeof apiSlot?.remaining_slots === "number" &&
+          apiSlot.remaining_slots <= 2)
+      ) {
         code = "limited";
         selectable = true;
       }
@@ -140,7 +158,11 @@ export default function AvailabilityCal() {
     }
   }, [loading, calendarCells, selectedDate, minH2Str, setSelectedDate]);
 
+  const canGoPrev =
+    viewYear > minYear || (viewYear === minYear && viewMonth > minMonth);
+
   const handlePrevMonth = () => {
+    if (!canGoPrev) return;
     if (viewMonth === 1) {
       setViewYear((y) => y - 1);
       setViewMonth(12);
@@ -160,27 +182,35 @@ export default function AvailabilityCal() {
 
   const selectedSlotInfo = slotMap.get(selectedDate);
   const selectedStatusLabel =
-    selectedSlotInfo?.status === "limited" ? "Terbatas" : "Tersedia";
+    selectedSlotInfo?.status === "limited" ||
+    (typeof selectedSlotInfo?.remaining_slots === "number" &&
+      selectedSlotInfo.remaining_slots > 0 &&
+      selectedSlotInfo.remaining_slots <= 2)
+      ? "Terbatas"
+      : "Tersedia";
 
   return (
-    <section
-      id="kalender"
-      style={{
-        maxWidth: "1140px",
-        margin: "0 auto",
-        padding: "2.5rem 1.25rem",
-      }}
-    >
+    <section id="kalender" className="tp-cal-section">
       <style>{`
+        .tp-cal-section {
+          max-width: 1140px;
+          width: 100%;
+          margin: 0 auto;
+          padding: 2.5rem 1.25rem;
+          box-sizing: border-box;
+        }
         .tp-cal-layout {
           display: grid;
-          grid-template-columns: 1fr 1.2fr;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
           gap: 2.25rem;
           align-items: center;
         }
+        .tp-cal-layout > * {
+          min-width: 0;
+        }
         .tp-cal-title {
           font-family: var(--font-serif);
-          font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+          font-size: clamp(1.75rem, 3.2vw, 2.5rem);
           font-weight: 700;
           color: #1f3324;
           line-height: 1.18;
@@ -188,17 +218,17 @@ export default function AvailabilityCal() {
         }
         .tp-cal-desc {
           color: #5d685f;
-          font-size: 0.96rem;
+          font-size: 0.95rem;
           line-height: 1.6;
-          margin: 0 0 1.4rem;
+          margin: 0 0 1.35rem;
         }
         .tp-legend-list {
           list-style: none;
           padding: 0;
-          margin: 0 0 1.75rem;
+          margin: 0 0 1.6rem;
           display: grid;
-          gap: 0.65rem;
-          font-size: 0.9rem;
+          gap: 0.6rem;
+          font-size: 0.88rem;
           color: #3d473f;
         }
         .tp-legend-item {
@@ -221,11 +251,11 @@ export default function AvailabilityCal() {
           background: #efeae0;
           border: 1px solid #dfd9ce;
           border-radius: 16px;
-          padding: 1rem 1.2rem;
+          padding: 1rem 1.15rem;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 1rem;
+          gap: 0.9rem;
           flex-wrap: wrap;
         }
         .tp-pilih-btn {
@@ -235,7 +265,7 @@ export default function AvailabilityCal() {
           padding: 0.68rem 1.3rem;
           border-radius: 999px;
           font-weight: 600;
-          font-size: 0.9rem;
+          font-size: 0.88rem;
           cursor: pointer;
           transition: 0.2s ease;
           white-space: nowrap;
@@ -244,28 +274,33 @@ export default function AvailabilityCal() {
           background: #2e4a35;
         }
         .tp-cal-card {
+          width: 100%;
+          max-width: 100%;
+          box-sizing: border-box;
           background: #ffffff;
           border: 1px solid #dfd9ce;
           border-radius: 20px;
-          padding: 1.6rem;
+          padding: 1.5rem;
           box-shadow: 0 8px 24px rgba(31, 51, 36, 0.04);
         }
         .tp-cal-head {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          margin-bottom: 1.2rem;
+          gap: 0.75rem;
+          margin-bottom: 1.1rem;
         }
         .tp-cal-month {
           font-family: var(--font-serif);
-          font-size: 1.25rem;
+          font-size: 1.2rem;
           font-weight: 700;
           color: #1f3324;
           margin: 0;
         }
         .tp-cal-nav-group {
           display: flex;
-          gap: 0.45rem;
+          gap: 0.4rem;
+          flex-shrink: 0;
         }
         .tp-cal-nav-btn {
           width: 34px;
@@ -278,27 +313,36 @@ export default function AvailabilityCal() {
           display: grid;
           place-items: center;
           font-weight: 700;
+          transition: 0.15s ease;
         }
-        .tp-cal-nav-btn:hover {
+        .tp-cal-nav-btn:hover:not(:disabled) {
           background: #e6ece6;
+        }
+        .tp-cal-nav-btn:disabled {
+          opacity: 0.38;
+          cursor: not-allowed;
         }
         .tp-cal-weekdays {
           display: grid;
-          grid-template-columns: repeat(7, 1fr);
+          grid-template-columns: repeat(7, minmax(0, 1fr));
+          gap: 0.4rem;
           text-align: center;
-          font-size: 0.72rem;
+          font-size: 0.7rem;
           font-weight: 700;
           color: #6d826f;
-          margin-bottom: 0.55rem;
+          margin-bottom: 0.5rem;
         }
         .tp-cal-grid {
           display: grid;
-          grid-template-columns: repeat(7, 1fr);
-          gap: 0.45rem;
+          grid-template-columns: repeat(7, minmax(0, 1fr));
+          gap: 0.4rem;
         }
         .tp-day-cell {
+          width: 100%;
+          min-width: 0;
+          box-sizing: border-box;
           border-radius: 12px;
-          padding: 0.55rem 0.25rem;
+          padding: 0.5rem 0.2rem;
           text-align: center;
           border: 1px solid #ece7dd;
           background: #fcfbf9;
@@ -338,16 +382,94 @@ export default function AvailabilityCal() {
         }
         .tp-day-num {
           font-weight: 700;
-          font-size: 0.92rem;
+          font-size: 0.9rem;
+          line-height: 1.1;
         }
         .tp-day-status {
-          font-size: 0.68rem;
-          margin-top: 0.18rem;
+          font-size: 0.66rem;
+          margin-top: 0.2rem;
           opacity: 0.9;
+          white-space: nowrap;
         }
+        .tp-day-dot {
+          display: none;
+          width: 6px;
+          height: 6px;
+          border-radius: 999px;
+          margin-top: 0.3rem;
+        }
+        .tp-day-dot.available { background: #1e8e4e; }
+        .tp-day-dot.limited { background: #e09f1f; }
+        .tp-day-dot.full { background: #e05252; }
+        .tp-day-dot.min_h2 { background: #d0ccc4; }
+        .tp-day-cell.selected .tp-day-dot {
+          background: #f5dc93;
+        }
+        .tp-cal-mobile-hint {
+          display: none;
+          margin-top: 0.85rem;
+          padding-top: 0.75rem;
+          border-top: 1px solid #f0ece3;
+          font-size: 0.72rem;
+          color: #6d756e;
+          justify-content: space-between;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+        }
+        .tp-mobile-hint-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+        }
+
         @media (max-width: 860px) {
+          .tp-cal-section {
+            padding: 1.5rem 1rem 2rem;
+          }
           .tp-cal-layout {
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 1.5rem;
+          }
+        }
+
+        @media (max-width: 600px) {
+          .tp-cal-card {
+            padding: 1rem 0.8rem;
+            border-radius: 18px;
+          }
+          .tp-cal-month {
+            font-size: 1.1rem;
+          }
+          .tp-cal-weekdays {
+            gap: 0.25rem;
+            font-size: 0.65rem;
+          }
+          .tp-cal-grid {
+            gap: 0.25rem;
+          }
+          .tp-day-cell {
+            min-height: 46px;
+            padding: 0.35rem 0.1rem;
+            border-radius: 10px;
+          }
+          .tp-day-num {
+            font-size: 0.84rem;
+          }
+          .tp-day-status {
+            display: none;
+          }
+          .tp-day-dot {
+            display: block;
+          }
+          .tp-cal-mobile-hint {
+            display: flex;
+          }
+          .tp-selected-banner {
+            padding: 0.9rem 1rem;
+          }
+          .tp-pilih-btn {
+            width: 100%;
+            text-align: center;
           }
         }
       `}</style>
@@ -386,7 +508,7 @@ export default function AvailabilityCal() {
           </ul>
 
           <div className="tp-selected-banner">
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div
                 style={{
                   display: "flex",
@@ -400,13 +522,13 @@ export default function AvailabilityCal() {
                   }`}
                   style={{ marginTop: 0 }}
                 />
-                <strong style={{ color: "#1f3324", fontSize: "0.96rem" }}>
+                <strong style={{ color: "#1f3324", fontSize: "0.94rem" }}>
                   {formatTanggalIndo(selectedDate)} ({selectedStatusLabel})
                 </strong>
               </div>
               <div
                 style={{
-                  fontSize: "0.82rem",
+                  fontSize: "0.8rem",
                   color: "#5d685f",
                   marginTop: "0.2rem",
                 }}
@@ -435,6 +557,7 @@ export default function AvailabilityCal() {
                 type="button"
                 className="tp-cal-nav-btn"
                 onClick={handlePrevMonth}
+                disabled={!canGoPrev}
                 aria-label="Bulan Sebelumnya"
               >
                 ‹
@@ -462,7 +585,7 @@ export default function AvailabilityCal() {
                 <div
                   key={i}
                   className="skeleton-shimmer"
-                  style={{ height: "58px", borderRadius: "12px" }}
+                  style={{ height: "48px", borderRadius: "10px" }}
                 />
               ))}
             </div>
@@ -488,11 +611,38 @@ export default function AvailabilityCal() {
                   >
                     <span className="tp-day-num">{cell.day}</span>
                     <span className="tp-day-status">{cell.status.label}</span>
+                    <span
+                      className={`tp-day-dot ${cell.status.code}`}
+                      aria-hidden="true"
+                    />
                   </button>
                 );
               })}
             </div>
           )}
+
+          {/* Mini legend khusus mobile agar arti titik warna langsung jelas */}
+          <div className="tp-cal-mobile-hint">
+            <span className="tp-mobile-hint-item">
+              <span className="tp-dot green" style={{ marginTop: 0 }} />
+              Tersedia
+            </span>
+            <span className="tp-mobile-hint-item">
+              <span className="tp-dot amber" style={{ marginTop: 0 }} />
+              Terbatas
+            </span>
+            <span className="tp-mobile-hint-item">
+              <span className="tp-dot red" style={{ marginTop: 0 }} />
+              Penuh
+            </span>
+            <span className="tp-mobile-hint-item">
+              <span
+                className="tp-dot"
+                style={{ marginTop: 0, background: "#d0ccc4" }}
+              />
+              Min. H-2
+            </span>
+          </div>
         </div>
       </div>
     </section>

@@ -70,3 +70,34 @@ input[type="range"].tumpeng-slider::-webkit-slider-thumb:hover {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Custom thin scrollbar untuk Dashboard Admin & Modal */
+.admin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(141, 123, 90, 0.45) transparent;
+}
+
+.admin-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+
+.admin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(141, 123, 90, 0.35);
+  border-radius: 9999px;
+}
+
+.admin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(31, 51, 36, 0.55);
+}
+
+.admin-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  height: 0;
+  width: 0;
+}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
@@ -12,6 +13,8 @@ import {
   Store,
   MapPin,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   ArrowRight,
   Check,
@@ -38,11 +41,12 @@ const DELIVERY_METHODS = [
 const PICKUP_ADDRESS =
   "Ambil sendiri di Dapur Tumpeng Pasid (Jl. Alboin Hutabarat No. 27C, Kp. Darek)";
 
+const DAY_HEADERS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
 const TIME_GROUPS = [
   {
     id: "pagi",
     label: "Pagi",
-    range: "06:00 – 10:30",
     slots: [
       "06:00",
       "06:30",
@@ -59,7 +63,6 @@ const TIME_GROUPS = [
   {
     id: "siang",
     label: "Siang",
-    range: "11:00 – 14:30",
     slots: [
       "11:00",
       "11:30",
@@ -74,13 +77,11 @@ const TIME_GROUPS = [
   {
     id: "sore",
     label: "Sore",
-    range: "15:00 – 17:30",
     slots: ["15:00", "15:30", "16:00", "16:30", "17:00", "17:30"],
   },
   {
     id: "malam",
     label: "Malam",
-    range: "18:00 – 21:00",
     slots: ["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00"],
   },
 ];
@@ -93,18 +94,317 @@ function getTimePeriodLabel(hhmm) {
   return { id: "malam", label: "Malam" };
 }
 
+function parseYMD(dateStr) {
+  const [y, m, d] = String(dateStr).split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function toYMD(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function formatDateIndo(dateStr) {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     return "Pilih tanggal acara";
   }
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const dateObj = new Date(y, m - 1, d);
   return new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
-  }).format(dateObj);
+  }).format(parseYMD(dateStr));
+}
+
+function formatDateShortChip(dateStr) {
+  const d = parseYMD(dateStr);
+  const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short" }).format(
+    d,
+  );
+  const dayMonth = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+  }).format(d);
+  return { weekday, dayMonth };
+}
+
+function formatMonthYearIndo(year, monthIndex) {
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, monthIndex, 1));
+}
+
+function EventDatePicker({ value, minDate, onChange }) {
+  const [open, setOpen] = useState(false);
+
+  const parsedMin = useMemo(() => {
+    const [y, m] = String(minDate || getMinOrderDateStr(2))
+      .split("-")
+      .map(Number);
+    return { year: y, month: m - 1 };
+  }, [minDate]);
+
+  const parsedValue = useMemo(() => {
+    if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const [y, m] = value.split("-").map(Number);
+      return { year: y, month: m - 1 };
+    }
+    return parsedMin;
+  }, [value, parsedMin]);
+
+  const [viewYear, setViewYear] = useState(parsedValue.year);
+  const [viewMonth, setViewMonth] = useState(parsedValue.month);
+
+  // 4 tanggal terdekat mulai dari H-2 untuk pilihan cepat 1-tap
+  const quickDates = useMemo(() => {
+    const base = parseYMD(minDate);
+    return [0, 1, 2, 3].map((offset) => {
+      const d = new Date(base);
+      d.setDate(base.getDate() + offset);
+      const ymd = toYMD(d);
+      return { ymd, ...formatDateShortChip(ymd) };
+    });
+  }, [minDate]);
+
+  useEffect(() => {
+    if (open) {
+      setViewYear(parsedValue.year);
+      setViewMonth(parsedValue.month);
+    }
+  }, [open, parsedValue]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const canGoPrev =
+    viewYear > parsedMin.year ||
+    (viewYear === parsedMin.year && viewMonth > parsedMin.month);
+
+  const shiftMonth = (delta) => {
+    if (delta < 0 && !canGoPrev) return;
+    const d = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(d.getFullYear());
+    setViewMonth(d.getMonth());
+  };
+
+  const daysGrid = useMemo(() => {
+    const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const cells = [];
+
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let day = 1; day <= totalDays; day++) {
+      const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const dayOfWeek = new Date(viewYear, viewMonth, day).getDay();
+      cells.push({
+        day,
+        dateStr,
+        isSunday: dayOfWeek === 0,
+        disabled: Boolean(minDate && dateStr < minDate),
+      });
+    }
+    return cells;
+  }, [viewYear, viewMonth, minDate]);
+
+  return (
+    <div className="space-y-2">
+      {/* Trigger Utama */}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border border-[#DFD9CE] bg-white px-3.5 py-2.5 text-left transition hover:border-[#24332A]"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Calendar className="h-4 w-4 shrink-0 text-[#24332A]" />
+          <span className="truncate text-sm font-semibold text-[#1F2421]">
+            {formatDateIndo(value)}
+          </span>
+        </div>
+        <span className="shrink-0 rounded-lg bg-[#F2EFE7] px-2.5 py-1 text-[11px] font-semibold text-[#24332A]">
+          Kalender
+        </span>
+      </button>
+
+      {/* Quick-Pick 4 Tanggal Terdekat (1-Tap) */}
+      <div className="grid grid-cols-4 gap-1.5">
+        {quickDates.map((item) => {
+          const isSelected = value === item.ymd;
+          return (
+            <button
+              key={item.ymd}
+              type="button"
+              onClick={() => onChange(item.ymd)}
+              className={`rounded-xl border px-1.5 py-2 text-center transition ${
+                isSelected
+                  ? "border-[#24332A] bg-[#24332A] text-white shadow-xs"
+                  : "border-[#E5E0D5] bg-[#F9F7F2] text-[#1F2421] hover:border-[#24332A]/50 hover:bg-white"
+              }`}
+            >
+              <span
+                className={`block text-[10px] font-semibold ${
+                  isSelected ? "text-[#C7D3C9]" : "text-[#7D6B4E]"
+                }`}
+              >
+                {item.weekday}
+              </span>
+              <span className="mt-0.5 block text-xs font-bold">
+                {item.dayMonth}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Modal Kalender Mengambang di Tengah Layar (Rapi di HP & Desktop) */}
+      {createPortal(
+        <AnimatePresence>
+          {open && (
+            <div className="fixed inset-0 z-[160] flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setOpen(false)}
+                className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+              />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                transition={{ duration: 0.16, ease: "easeOut" }}
+                className="relative z-10 max-h-[90dvh] w-full max-w-[360px] overflow-y-auto rounded-3xl border border-[#E5E0D5] bg-white p-5 shadow-2xl"
+              >
+                {/* Header Modal */}
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h4 className="font-serif text-base font-bold text-[#1F3324]">
+                      Pilih Tanggal Acara
+                    </h4>
+                    <p className="text-[11px] text-[#666E68]">
+                      Tersedia mulai {formatDateIndo(minDate)} (H-2)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label="Tutup kalender"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F2EFE7] text-[#1F2421] transition hover:bg-[#E5E0D5]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Navigasi Bulan */}
+                <div className="mb-3 flex items-center justify-between rounded-2xl bg-[#F9F7F2] px-2 py-1.5">
+                  <button
+                    type="button"
+                    disabled={!canGoPrev}
+                    onClick={() => shiftMonth(-1)}
+                    aria-label="Bulan sebelumnya"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#1F2421] shadow-2xs transition hover:bg-[#EFECE3] disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="text-sm font-bold text-[#1F3324] capitalize">
+                    {formatMonthYearIndo(viewYear, viewMonth)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(1)}
+                    aria-label="Bulan berikutnya"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#1F2421] shadow-2xs transition hover:bg-[#EFECE3]"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Header Hari */}
+                <div className="mb-1.5 grid grid-cols-7 text-center text-[11px] font-bold">
+                  {DAY_HEADERS.map((d, i) => (
+                    <div
+                      key={d}
+                      className={`py-1 ${
+                        i === 0 ? "text-rose-600/80" : "text-[#7D6B4E]"
+                      }`}
+                    >
+                      {d}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Grid Tanggal */}
+                <div className="grid grid-cols-7 gap-1">
+                  {daysGrid.map((cell, idx) => {
+                    if (!cell) return <div key={`empty-${idx}`} />;
+
+                    const isSelected = value === cell.dateStr;
+                    const isEarliest = minDate === cell.dateStr;
+
+                    return (
+                      <button
+                        key={cell.dateStr}
+                        type="button"
+                        disabled={cell.disabled}
+                        onClick={() => {
+                          onChange(cell.dateStr);
+                          setOpen(false);
+                        }}
+                        className={`flex h-10 w-full items-center justify-center rounded-xl text-sm font-semibold transition ${
+                          isSelected
+                            ? "bg-[#1F3324] font-bold text-white shadow-sm"
+                            : cell.disabled
+                              ? "cursor-not-allowed text-[#D1CBC0]"
+                              : isEarliest
+                                ? "border border-[#C69C4E] bg-[#FDF9F0] font-bold text-[#1F3324] hover:bg-[#F5EBD6]"
+                                : cell.isSunday
+                                  ? "text-rose-700 hover:bg-rose-50"
+                                  : "text-[#1F2421] hover:bg-[#EFECE3]"
+                        }`}
+                      >
+                        {cell.day}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Footer Modal */}
+                <div className="mt-4 flex items-center justify-between border-t border-[#EFECE3] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange(minDate);
+                      setOpen(false);
+                    }}
+                    className="rounded-full bg-[#F2EFE7] px-3.5 py-1.5 text-xs font-semibold text-[#1F3324] transition hover:bg-[#E5E0D5]"
+                  >
+                    Pilih Terdekat (H-2)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    className="px-3 py-1.5 text-xs font-semibold text-[#666E68] hover:text-[#1F2421]"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+    </div>
+  );
 }
 
 function DeliveryTimePicker({ value, onChange }) {
@@ -236,7 +536,9 @@ export default function CartDrawer() {
 
   const [customerName, setCustomerName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
-  const [eventDate, setEventDate] = useState(selectedDate || minDateStr);
+  const [eventDate, setEventDate] = useState(
+    selectedDate && selectedDate >= minDateStr ? selectedDate : minDateStr,
+  );
   const [deliveryTime, setDeliveryTime] = useState("10:00");
   const [deliveryMethod, setDeliveryMethod] = useState(
     DELIVERY_METHODS[0].value,
@@ -247,17 +549,30 @@ export default function CartDrawer() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
+  // Hanya jalankan inisialisasi 1x saat drawer berubah dari tertutup -> terbuka
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (!isCartOpen) return;
-    if (user?.fullName && !customerName) setCustomerName(user.fullName);
-    if (user?.whatsapp && !whatsapp) setWhatsapp(user.whatsapp);
-    if (selectedDate) setEventDate(selectedDate);
-    setErrorMsg("");
-  }, [isCartOpen, user, selectedDate, customerName, whatsapp]);
+    if (isCartOpen && !wasOpenRef.current) {
+      setCustomerName((prev) => prev || user?.fullName || "");
+      setWhatsapp((prev) => prev || user?.whatsapp || "");
+      if (selectedDate && selectedDate >= minDateStr) {
+        setEventDate(selectedDate);
+      } else {
+        setEventDate(minDateStr);
+      }
+      setErrorMsg("");
+    }
+    wasOpenRef.current = isCartOpen;
+  }, [isCartOpen, user, selectedDate, minDateStr]);
 
   const isPickup = deliveryMethod === DELIVERY_METHODS[1].value;
   const dpAmount = Math.round(cartTotal * 0.5);
   const payableNow = paymentScheme === "DP_50" ? dpAmount : cartTotal;
+
+  const handleDateChange = (nextDate) => {
+    setEventDate(nextDate);
+    setSelectedDate(nextDate);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -504,36 +819,16 @@ export default function CartDrawer() {
                       </div>
                     </div>
 
-                    {/* Tanggal Acara dengan Preview Bahasa Indonesia */}
+                    {/* Tanggal Acara: Quick-Pick + Modal Kalender */}
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold text-[#1F2421]">
                         Tanggal Acara *
                       </label>
-                      <div className="relative">
-                        <div className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border border-[#DFD9CE] bg-white px-3.5 py-2.5 transition hover:border-[#24332A]/50">
-                          <div className="flex items-center gap-2.5">
-                            <Calendar className="h-4 w-4 shrink-0 text-[#24332A]" />
-                            <span className="text-sm font-semibold text-[#1F2421]">
-                              {formatDateIndo(eventDate)}
-                            </span>
-                          </div>
-                          <span className="text-[11px] font-semibold text-[#8D7B5A]">
-                            Ubah
-                          </span>
-                        </div>
-                        <input
-                          type="date"
-                          required
-                          min={minDateStr}
-                          value={eventDate}
-                          onChange={(e) => setEventDate(e.target.value)}
-                          aria-label="Pilih tanggal acara"
-                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                        />
-                      </div>
-                      <p className="mt-1 text-[11px] text-[#666E68]">
-                        Minimal pemesanan H-2 ({formatDateIndo(minDateStr)}).
-                      </p>
+                      <EventDatePicker
+                        value={eventDate}
+                        minDate={minDateStr}
+                        onChange={handleDateChange}
+                      />
                     </div>
 
                     {/* Jam Pengiriman 24 Jam (Anti AM/PM) */}
@@ -547,7 +842,7 @@ export default function CartDrawer() {
                       />
                     </div>
 
-                    {/* Metode Pengiriman (Kartu Pilih, Tanpa Dropdown Biru) */}
+                    {/* Metode Pengiriman (Kartu Pilih) */}
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold text-[#1F2421]">
                         Metode Pengiriman *

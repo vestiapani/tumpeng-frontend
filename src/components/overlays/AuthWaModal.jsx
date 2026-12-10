@@ -356,7 +356,7 @@ export default function AuthWaModal() {
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Contoh: Arya Pratama"
+                      placeholder="Contoh: Budi Siregar"
                       className="min-h-[44px] w-full rounded-xl border border-[#E5E0D5] py-2.5 pr-3.5 pl-10 text-base text-[#1F2421] outline-none focus:border-[#24332A] sm:text-sm"
                     />
                   </div>
